@@ -1,0 +1,39 @@
+{
+  "artist": {
+    "name": "Buffalo Creative",
+    "spotifyUser": "buffalocreative",
+    "spotifyArtistId": null
+  },
+  "songs": [
+    {
+      "id": "sample-psalm-23",
+      "title": "The Lord Is My Shepherd",
+      "spotifyTrackId": null,
+      "album": null,
+      "artwork": null,
+      "refs": ["Psalm 23:1-6"],
+      "lyrics": null,
+      "sample": true
+    },
+    {
+      "id": "sample-isaiah-40",
+      "title": "On Wings Like Eagles",
+      "spotifyTrackId": null,
+      "album": null,
+      "artwork": null,
+      "refs": ["Isaiah 40:28-31"],
+      "lyrics": null,
+      "sample": true
+    },
+    {
+      "id": "sample-john-3",
+      "title": "For God So Loved",
+      "spotifyTrackId": null,
+      "album": null,
+      "artwork": null,
+      "refs": ["John 3:16-17", "Romans 8:38-39"],
+      "lyrics": null,
+      "sample": true
+    }
+  ]
+}

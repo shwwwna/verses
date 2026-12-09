@@ -1,0 +1,35 @@
+name: Import songs from Spotify
+
+# Run by hand from the Actions tab. Needs repository secrets SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET
+# (Settings > Secrets and variables > Actions). Commits any changes to data/songs.json.
+on:
+  workflow_dispatch:
+    inputs:
+      artist_id:
+        description: "Spotify artist ID (optional, the part after open.spotify.com/artist/)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/import-spotify.mjs
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_ARTIST_ID: ${{ inputs.artist_id }}
+      - name: Commit changes
+        run: |
+          if git diff --quiet data/songs.json; then echo "No changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898798+github-actions[bot]@users.noreply.github.com"
+          git add data/songs.json
+          git commit -m "Import songs from Spotify"
+          git push
