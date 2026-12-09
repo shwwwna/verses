@@ -1,0 +1,426 @@
+{
+  "artist": {
+    "name": "Fighter Verses"
+  },
+  "songs": [
+    {
+      "id": "fv-psalm-121-1-8",
+      "title": "Psalm 121:1-8",
+      "spotifyTrackId": "3SXK6amues7TXq1d8Q6jRy",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Psalm 121:1-8"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-psalm-56-3-4",
+      "title": "Psalm 56:3-4",
+      "spotifyTrackId": "3oP2fREKaTXfHiQNgGjXX0",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02b9df326ba1163e8153e1375d",
+      "refs": [
+        "Psalm 56:3-4"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-isaiah-26-3-4",
+      "title": "Isaiah 26:3-4",
+      "spotifyTrackId": "7td9W94JC6fu3tO55KdZcf",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Isaiah 26:3-4"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-1-peter-5-6-10",
+      "title": "1 Peter 5:6-10",
+      "spotifyTrackId": "48AufOzwnxzybnqo72jVca",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e028b436dc681e2ac3785a04b1c",
+      "refs": [
+        "1 Peter 5:6-10"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-philippians-4-6-8",
+      "title": "Philippians 4:6-8 (feat. Becki Warren, Megan Warren & Debbie Jamison)",
+      "spotifyTrackId": "53UooMTdYzkkYZi0GExIuH",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029d2b27e3ce1f4540b79ef73e",
+      "refs": [
+        "Philippians 4:6-8"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-proverbs-3-5-6",
+      "title": "Proverbs 3:5-6",
+      "spotifyTrackId": "2CsAgf8S5vJ1Y0Yhd1Ofty",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02b9df326ba1163e8153e1375d",
+      "refs": [
+        "Proverbs 3:5-6"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-11-28-30",
+      "title": "Matthew 11:28-30",
+      "spotifyTrackId": "4KWMc38MUvBdrchpb2wNqp",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02b9df326ba1163e8153e1375d",
+      "refs": [
+        "Matthew 11:28-30"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-psalm-42-11",
+      "title": "Psalm 42:11 (feat. Becki Warnock)",
+      "spotifyTrackId": "10ZgLNtabKH2TK8TFNgDxn",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029d2b27e3ce1f4540b79ef73e",
+      "refs": [
+        "Psalm 42:11"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-psalm-37-3-6",
+      "title": "Psalm 37:3-6, 23-24 (feat. Daniel Souza, Scott Cornish & Aaron Jameson)",
+      "spotifyTrackId": "0l6ulkasY6rSYwfBp0q5Bi",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029d2b27e3ce1f4540b79ef73e",
+      "refs": [
+        "Psalm 37:3-6",
+        "Psalm 37:23-24"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-psalm-34-1-22",
+      "title": "Psalm 34:1-22",
+      "spotifyTrackId": "6XjdyUJ6lS57nwmiohzLtD",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Psalm 34:1-22"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-lamentations-3-21-26",
+      "title": "Lamentations 3:21-26",
+      "spotifyTrackId": "3BPpN6fLyOu2uNTVJzgymV",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Lamentations 3:21-26"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-lamentations-3-31-33",
+      "title": "Lamentations 3:31-33",
+      "spotifyTrackId": "0JgfkiitOU4GTHCEzboCBk",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Lamentations 3:31-33"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-jeremiah-29-11-14",
+      "title": "Jeremiah 29:11-14 (feat. Ben Valine, Luke Valine & Jeff Warren)",
+      "spotifyTrackId": "5cVsJHNBE2zhu1JOfk4TWN",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e029d2b27e3ce1f4540b79ef73e",
+      "refs": [
+        "Jeremiah 29:11-14"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-jeremiah-32-40",
+      "title": "Jeremiah 32:40",
+      "spotifyTrackId": "5lLeWPGecOQQL1vZIeuw1P",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Jeremiah 32:40"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-romans-8-28-30",
+      "title": "Romans 8:28-30",
+      "spotifyTrackId": "4ATi41zvv2FfG2gkQBHqd3",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Romans 8:28-30"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-romans-8-31-34",
+      "title": "Romans 8:31-34",
+      "spotifyTrackId": "0Nja8JknZFtlArfPpzWqLQ",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Romans 8:31-34"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-romans-8-35-39",
+      "title": "Romans 8:35-39",
+      "spotifyTrackId": "1iGwbF8xxq6jsEy50ahKev",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0281ff84b1cb6b1c1d36e7189d",
+      "refs": [
+        "Romans 8:35-39"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-6-25-26",
+      "title": "Do Not Be Anxious, Mt 6:25-26",
+      "spotifyTrackId": "1Owc68T1SalMalhKjW7ikm",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 6:25-26"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-6-19-21",
+      "title": "Do Not Lay up for Yourselves, Mt 6:19-21",
+      "spotifyTrackId": "2aVmiobF35GCyXKa7Znpjs",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 6:19-21"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-6-27-29",
+      "title": "And Which of You by Being Anxious, Mt 6:27-29",
+      "spotifyTrackId": "5Z7eJ9f7PjsyQQx9RKFP5C",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 6:27-29"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-6-30",
+      "title": "But If God so Clothes the Grass, Mt 6:30",
+      "spotifyTrackId": "2zdA6uzRC2JPxbCRZWGzgY",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 6:30"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-6-31-34",
+      "title": "Therefore Do Not Be Anxious, Mt 6:31-34",
+      "spotifyTrackId": "0aA1nX7JZqrhw9oLGpZOVg",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 6:31-34"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-7-7-8",
+      "title": "Ask and It Will Be Given to You, Mt 7:7-8",
+      "spotifyTrackId": "7i5HPu44M6izcXlOcjJzVT",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 7:7-8"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-matthew-7-9-12",
+      "title": "Or Which One of You If His Son, Mt 7:9-12",
+      "spotifyTrackId": "0tD8Lx5UJsBxmLgry6z7i2",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02361026245d4bd906977f3ae8",
+      "refs": [
+        "Matthew 7:9-12"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-john-10-27-30",
+      "title": "My Sheep Hear My Voice (John 10:27-30)",
+      "spotifyTrackId": "7crMrGdjqe0Yvrs8ejzoOj",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "John 10:27-30"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-john-11-25-26",
+      "title": "I Am the Resurrection and the Life (John 11:25-26)",
+      "spotifyTrackId": "4QSWgyoJGQIB7evaxEnagb",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "John 11:25-26"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-john-14-6",
+      "title": "I Am the Way, and the Truth (John 14:6)",
+      "spotifyTrackId": "77aPSV6fUOzGFtNXfNH170",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "John 14:6"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-john-15-7",
+      "title": "If You Abide in Me (John 15:7) [feat. Scott Jamison]",
+      "spotifyTrackId": "6ja8VHrewC7llKXcOUPepN",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "John 15:7"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-romans-5-8",
+      "title": "But God Shows His Love (Rom 5:8)",
+      "spotifyTrackId": "45F2hSRn7ArbKaDdlRMzmC",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Romans 5:8"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-romans-5-9-10",
+      "title": "We Have Now Been Justified (Rom 5:9-10)",
+      "spotifyTrackId": "4tflNcrwwOx00Z4Jp6XKYE",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Romans 5:9-10"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-ephesians-2-4-7",
+      "title": "But God Being Rich (Eph 2:4-7)",
+      "spotifyTrackId": "2WnUNamaX5tyeSAsMYuY8l",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Ephesians 2:4-7"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-ephesians-2-8-10",
+      "title": "For by Grace (Eph 2:8-10)",
+      "spotifyTrackId": "1bCz13Cs1y398hFVkD1hJh",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Ephesians 2:8-10"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-1-corinthians-15-1-3",
+      "title": "Now I Would Remind You (1 Cor 15:1-3) [feat. Scott Jamison]",
+      "spotifyTrackId": "0OEEbSJHYpigSFKyC3BNCV",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "1 Corinthians 15:1-3"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-1-corinthians-15-58",
+      "title": "Therefore, My Beloved Brothers (1 Cor 15:58)",
+      "spotifyTrackId": "71yU0IB5j98zm767GhKf38",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "1 Corinthians 15:58"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-james-1-17",
+      "title": "Every Good Gift (James 1:17)",
+      "spotifyTrackId": "64WCYLQSyyqNu01E1aCoSr",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "James 1:17"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-james-4-7-8",
+      "title": "Submit Yourself (James 4:7-8)",
+      "spotifyTrackId": "5NCQlr4OtQhP2ue2To6yYB",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "James 4:7-8"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-revelation-2-10",
+      "title": "Do Not Fear (Rev 2:10)",
+      "spotifyTrackId": "6bjiLYP49clLc2TRgib15E",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Revelation 2:10"
+      ],
+      "lyrics": null
+    },
+    {
+      "id": "fv-proverbs-3-9-10",
+      "title": "Honor the Lord (Prov 3:9-10)",
+      "spotifyTrackId": "1r1wk5SSdpOO1iUpW10B6U",
+      "album": null,
+      "artwork": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c9a88db03db2fc3352928420",
+      "refs": [
+        "Proverbs 3:9-10"
+      ],
+      "lyrics": null
+    }
+  ]
+}

@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Verses · Buffalo Creative</title>
-  <meta name="claude:search" content="A phone-style reading app that pairs scripture songs with the Bible passages they come from. Browse songs, read each passage in the King James Version or World English Bible, search by word or reference, save favorites, and step through verses in a large-type sing-along view. Warm paper tones with serif scripture text, like a hymnal or Bible reader app.">
+  <meta name="claude:search" content="A phone-style reading app that pairs scripture songs with the Bible passages they come from. Browse songs, read each passage in the King James Version or World English Bible, search by word or reference, save favorites, and step through verses in a large-type sing-along view. Warm paper tones with red accents and Atkinson Hyperlegible type, like a printed prayer book.">
   <meta name="description" content="Read the Bible verses behind Buffalo Creative's songs, in KJV or WEB.">
-  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16130f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f1e6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17120f" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Verses">
+  <link rel="preload" href="fonts/AtkinsonHyperlegibleNext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -21,7 +22,7 @@
   <header class="topbar">
     <a class="brand" href="#/" aria-label="Verses, home">
       <img src="icons/icon.svg" alt="" width="28" height="28">
-      <span><strong>Verses</strong><small id="artist-name">Buffalo Creative</small></span>
+      <span><strong id="brand-name">Verses</strong><small id="artist-name">Buffalo Creative</small></span>
     </a>
     <div class="translation" role="radiogroup" aria-label="Bible translation">
       <button type="button" role="radio" data-t="kjv">KJV</button>
