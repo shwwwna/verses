@@ -2,3 +2,8 @@ node_modules/
 package-lock.json
 .DS_Store
 .gstack/
+
+# Holds the ESV API key for local development. Never commit.
+js/config.local.js
+proxy/.dev.vars
+proxy/.wrangler/

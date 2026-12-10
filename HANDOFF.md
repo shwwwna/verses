@@ -1,6 +1,6 @@
 # Handoff: Verses PWA
 
-Last updated 2026-12-09.
+Last updated 2026-12-10.
 
 ## What it is
 A no-build PWA for reading the Bible verses behind Buffalo Creative's scripture songs.
@@ -9,7 +9,8 @@ Spotify profile: open.spotify.com/user/buffalocreative
 ## Decisions made with the owner
 | Topic | Decision |
 |---|---|
-| Translation | KJV and WEB, user toggles. Both public domain, bundled in `data/bible/` (no API, no license). |
+| Translation | KJV (default), WEB and ESV, user toggles. KJV/WEB bundled in `data/bible/`. ESV via API, loaded per opened song, max 500 verses stored. |
+| ESV key | Never in the repo. Cloudflare Worker proxy in `proxy/`; local dev uses gitignored `js/config.local.js`. |
 | Song data | Pull from Spotify, owner maps verses in-app (`#/map`). |
 | Features | Search, saved songs + offline, sing-along ("lyrics view"). |
 | Lyrics | Songs sing the verse as written, so sing-along shows scripture. Optional `lyrics` field overrides. |
@@ -23,6 +24,7 @@ Spotify profile: open.spotify.com/user/buffalocreative
 - `data/songs.json` holds 3 **sample** songs (no Spotify IDs). Real catalog not imported yet.
 
 ## Blocked on the owner
+- Deploy the ESV proxy and set `ESV_PROXY_URL` (README, "ESV setup").
 1. Make repo public: Settings > General > Change visibility.
 2. Enable Pages: Settings > Pages > Deploy from branch `main`, `/ (root)`. Live URL: https://shwwwna.github.io/verses
 3. Spotify import: add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, then Actions > "Import songs from Spotify" > Run, with the artist ID (part after `open.spotify.com/artist/`). Owner said songs are on both an artist page and the profile's playlists; artist link not yet provided.
@@ -40,7 +42,9 @@ Spotify hosts were blocked from the Claude session network and the owner decline
 index.html, manifest.webmanifest, sw.js
 css/app.css
 js/app.js      views + hash router (#/, #/song/:id, #/favorites, #/settings, #/map)
-js/bible.js    passage loading, per-book fetch cache
+js/bible.js    passage loading: bundled KJV/WEB, ESV API + capped cache
+js/config.js   ESV proxy URL
+proxy/         Cloudflare Worker holding the ESV key
 js/books.js    66 books, aliases, reference parser ("Ps 23:1-3", "John 1:1-2:5")
 data/songs.json
 data/bible/{kjv,web}/<book>.json   { name, chapters: [[verse,...],...] }, WEB poetry keeps "\n"

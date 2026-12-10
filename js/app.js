@@ -1,4 +1,6 @@
-import { TRANSLATIONS, getPassage, loadBook, refSlugs, validateRef } from './bible.js';
+import { TRANSLATIONS, getPassage, validateRef } from './bible.js';
+import * as spotify from './spotify.js';
+import { parseRef, BOOKS } from './books.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');
@@ -12,9 +14,11 @@ const store = {
 const state = {
   translation: store.get('translation', 'kjv'),
   favorites: new Set(store.get('favorites', [])),
+  playlists: store.get('myPlaylists', []), // [{ id, name, songIds, spotifyId }]
   scale: store.get('scale', 1),
   theme: store.get('theme', 'auto'), // 'auto' | 'light' | 'dark'
   collection: store.get('collection', 'verses'),
+  groupBy: store.get('groupBy', 'topic'), // home list: 'topic' | 'album' (Verses only) | 'book'
   all: {}, // collection id -> { data, published, usingDraft }
   data: null, // the current collection's { artist, songs, playlists }
   usingDraft: false,
@@ -22,8 +26,8 @@ const state = {
 
 // Separate song sources. Each has its own data file and its own unpublished mapping draft.
 const COLLECTIONS = [
-  { id: 'verses', name: 'Verses', file: 'data/songs.json', draftKey: 'songsDraft' },
-  { id: 'fighter', name: 'Fighter Verses', file: 'data/fighter-verses.json', draftKey: 'songsDraft:fighter' },
+  { id: 'verses', name: 'Verses', file: 'data/songs.json', draftKey: 'songsDraft', groupLabel: 'Topic' },
+  { id: 'fighter', name: 'Fighter Verses', file: 'data/fighter-verses.json', draftKey: 'songsDraft:fighter', groupLabel: 'Topic' },
 ];
 const currentCollection = () => COLLECTIONS.find((c) => c.id === state.collection);
 
@@ -43,7 +47,6 @@ function useCollection(id) {
   state.collection = id;
   store.set('collection', id);
   Object.assign(state, state.all[id]);
-  $('#artist-name').textContent = state.data.artist.name;
   $('#brand-name').textContent = currentCollection().name;
 }
 function setData(data, usingDraft) {
@@ -54,24 +57,28 @@ function setData(data, usingDraft) {
 // Songs from every collection, so saved songs and shared links work whichever one is showing.
 const allSongs = () => Object.values(state.all).flatMap((c) => c.data.songs);
 const songById = (id) => allSongs().find((s) => s.id === id);
-const artistOf = (song) => Object.values(state.all).find((c) => c.data.songs.includes(song)).data.artist;
 
 // ---------- chrome ----------
-function setTranslation(t) {
-  if (!TRANSLATIONS[t]) return;
-  state.translation = t;
-  store.set('translation', t);
-  document.querySelectorAll('.translation button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === t)));
-  prefetchForOffline();
-  render();
-}
-document.querySelectorAll('.translation button').forEach((b) => b.addEventListener('click', () => setTranslation(b.dataset.t)));
 
 function setScale(s) {
   state.scale = s;
   store.set('scale', s);
   document.documentElement.style.setProperty('--scale', s);
 }
+
+function setTranslation(t) {
+  state.translation = TRANSLATIONS[t] ? t : 'kjv';
+  store.set('translation', state.translation);
+  document.querySelectorAll('.translation button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === state.translation)));
+}
+setTranslation(state.translation);
+document.querySelectorAll('.translation button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.t === state.translation) return;
+  setTranslation(b.dataset.t);
+  if (!state.data) return;
+  render();
+  prefetchForOffline();
+}));
 
 function setTheme(t) {
   state.theme = t;
@@ -104,8 +111,8 @@ function art(song, cls = 'art') {
 
 const plain = (s) => s.replace(/\n/g, ' ');
 
-async function passagesFor(song) {
-  return Promise.all((song.refs || []).map((r) => getPassage(state.translation, r).catch((e) => ({ label: r, error: e.message }))));
+async function passagesFor(song, options) {
+  return Promise.all((song.refs || []).map((r) => getPassage(state.translation, r, options).catch((e) => ({ label: r, error: e.message }))));
 }
 
 function scriptureHTML(passage) {
@@ -125,12 +132,155 @@ function scriptureHTML(passage) {
 }
 
 // Playlists in file order, each in its own track order. Songs in none are reachable through search.
-function groupByPlaylist(songs) {
-  const playlists = state.data.playlists || [];
+function groupByPlaylist(songs, playlists = []) {
   if (!playlists.length) return [{ name: null, songs }];
   const byId = new Map(songs.map((s) => [s.id, s]));
-  const groups = playlists.map((p) => ({ id: p.spotifyPlaylistId, name: p.name, songs: p.songIds.map((id) => byId.get(id)).filter(Boolean) }));
+  const groups = playlists.map((p) => ({ id: p.id || p.spotifyPlaylistId, spotifyId: p.spotifyPlaylistId, name: p.name, songs: p.songIds.map((id) => byId.get(id)).filter(Boolean) }));
   return groups.filter((g) => g.songs.length);
+}
+
+// One group per Bible book, in canonical order, by each song's first reference.
+function groupByBook(songs) {
+  const byBook = new Map();
+  for (const s of songs) {
+    const book = s.refs?.[0] && parseRef(s.refs[0])?.book;
+    if (!book) continue;
+    if (!byBook.has(book)) byBook.set(book, []);
+    byBook.get(book).push(s);
+  }
+  return BOOKS.filter((b) => byBook.has(b)).map((b) => ({ id: 'book-' + b.slug, name: b.name, songs: byBook.get(b) }));
+}
+
+// ---------- copy to Spotify ----------
+// Spotify's desktop app turns pasted track links into playlist tracks, so this needs no sign-in.
+function copyForSpotify(songs, btn, statusEl) {
+  const links = songs.filter((s) => s.spotifyTrackId).map((s) => `https://open.spotify.com/track/${s.spotifyTrackId}`);
+  if (!links.length) { statusEl.textContent = 'None of these songs are on Spotify yet.'; return; }
+  navigator.clipboard.writeText(links.join('\n')).then(() => {
+    btn.textContent = `Copied ${links.length} ${links.length === 1 ? 'song' : 'songs'}`;
+    statusEl.textContent = 'In the Spotify desktop app, create a playlist, click inside it and paste (Ctrl+V or ⌘V).';
+  }, () => { statusEl.textContent = 'Couldn’t copy. Your browser blocked clipboard access.'; });
+}
+const copyButton = '<button class="btn" type="button" id="copy-spotify">Copy for Spotify</button>';
+
+// ---------- my playlists ----------
+const savePlaylists = () => store.set('myPlaylists', state.playlists);
+const myPlaylist = (id) => state.playlists.find((p) => p.id === id);
+function newPlaylist(name, songIds = []) {
+  const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim() || 'Untitled playlist', songIds, spotifyId: null };
+  state.playlists.push(p);
+  savePlaylists();
+  return p;
+}
+// Share links carry the playlist in the URL, so no server is needed.
+const encodeShare = (p) => btoa(unescape(encodeURIComponent(JSON.stringify({ n: p.name, s: p.songIds })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function decodeShare(d) {
+  try {
+    const j = JSON.parse(decodeURIComponent(escape(atob(d.replace(/-/g, '+').replace(/_/g, '/')))));
+    return typeof j.n === 'string' && Array.isArray(j.s) ? { name: j.n, songIds: j.s.filter((id) => typeof id === 'string') } : null;
+  } catch { return null; }
+}
+
+async function syncToSpotify(p, statusEl) {
+  if (!spotify.configured()) { statusEl.textContent = 'Spotify sync isn’t set up yet (missing Client ID).'; return; }
+  if (!spotify.signedIn()) return spotify.signIn({ sync: p.id });
+  const tracks = p.songIds.map(songById).filter((s) => s?.spotifyTrackId).map((s) => s.spotifyTrackId);
+  if (!tracks.length) { statusEl.textContent = 'None of these songs are on Spotify yet.'; return; }
+  statusEl.textContent = 'Syncing…';
+  try {
+    p.spotifyId = await spotify.syncPlaylist(p, tracks);
+    savePlaylists();
+    statusEl.innerHTML = `Synced. <a href="https://open.spotify.com/playlist/${encodeURIComponent(p.spotifyId)}" target="_blank" rel="noopener">Open in Spotify</a>`;
+  } catch (e) { statusEl.textContent = e.message; }
+}
+
+// Dialog listing the user's playlists with a checkbox each, plus a field to start a new one.
+function addToPlaylistDialog(song) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sheet';
+  dlg.innerHTML = `<form method="dialog">
+    <h2>Add to playlist</h2>
+    <div class="checks">${state.playlists.map((p) => `<label><input type="checkbox" value="${esc(p.id)}" ${p.songIds.includes(song.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('') || '<p class="fine">No playlists yet.</p>'}</div>
+    <label class="new-pl"><span class="skip">New playlist name</span><input type="text" placeholder="New playlist name" autocomplete="off"></label>
+    <div class="actions"><button class="btn primary" value="ok">Done</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue === 'ok') {
+      dlg.querySelectorAll('.checks input').forEach((c) => {
+        const p = myPlaylist(c.value);
+        const has = p.songIds.includes(song.id);
+        if (c.checked && !has) p.songIds.push(song.id);
+        if (!c.checked && has) p.songIds = p.songIds.filter((id) => id !== song.id);
+      });
+      const name = $('.new-pl input', dlg).value.trim();
+      if (name) newPlaylist(name, [song.id]);
+      savePlaylists();
+    }
+    dlg.remove();
+  });
+  dlg.showModal();
+}
+
+function viewMyPlaylist(id) {
+  const p = myPlaylist(id);
+  if (!p) { main.innerHTML = `<p class="empty">That playlist isn't here. <a href="#/favorites">See your playlists</a></p>`; return; }
+  const songs = p.songIds.map(songById).filter(Boolean);
+  main.innerHTML = `
+    <a class="back" href="#/favorites">‹ Saved</a>
+    <h1>${esc(p.name)}</h1><p class="lede">${count(songs.length)}</p>
+    <div class="actions">
+      <button class="btn primary" type="button" id="sync">${p.spotifyId ? 'Update on Spotify' : 'Add to Spotify'}</button>
+      ${copyButton}
+      <button class="btn" type="button" id="pl-share">Share</button>
+      <button class="btn" type="button" id="rename">Rename</button>
+      <button class="btn" type="button" id="delete">Delete</button>
+    </div>
+    <p class="fine center" id="sync-status" aria-live="polite">${p.spotifyId ? `<a href="https://open.spotify.com/playlist/${encodeURIComponent(p.spotifyId)}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}</p>
+    ${songs.length ? `<ol class="pl-songs">${songs.map((s, i) => `<li>
+      <a href="#/song/${encodeURIComponent(s.id)}">${esc(s.title)}</a>
+      <button type="button" data-move="-1" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(s.title)} up">↑</button>
+      <button type="button" data-move="1" data-i="${i}" ${i === songs.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(s.title)} down">↓</button>
+      <button type="button" data-remove="${i}" aria-label="Remove ${esc(s.title)}">✕</button></li>`).join('')}</ol>`
+      : '<p class="empty">No songs yet. Open a song and tap “Add to playlist”.</p>'}`;
+  p.songIds = songs.map((s) => s.id); // drop songs no longer in the catalog
+  main.querySelector('.pl-songs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.remove) p.songIds.splice(+b.dataset.remove, 1);
+    else { const i = +b.dataset.i, j = i + +b.dataset.move; [p.songIds[i], p.songIds[j]] = [p.songIds[j], p.songIds[i]]; }
+    savePlaylists();
+    viewMyPlaylist(id);
+  });
+  $('#sync').onclick = () => syncToSpotify(p, $('#sync-status'));
+  $('#copy-spotify').onclick = (e) => copyForSpotify(songs, e.currentTarget, $('#sync-status'));
+  $('#rename').onclick = () => {
+    const name = prompt('Playlist name', p.name);
+    if (name?.trim()) { p.name = name.trim(); savePlaylists(); viewMyPlaylist(id); }
+  };
+  $('#delete').onclick = () => {
+    if (!confirm(`Delete “${p.name}”? ${p.spotifyId ? 'The copy on Spotify stays.' : ''}`)) return;
+    state.playlists = state.playlists.filter((x) => x !== p);
+    savePlaylists();
+    location.hash = '#/favorites';
+  };
+  $('#pl-share').onclick = async () => {
+    const url = `${location.origin}${location.pathname}#/shared/${encodeShare(p)}`;
+    if (navigator.share) { try { await navigator.share({ title: p.name, url }); } catch { /* cancelled */ } }
+    else { await navigator.clipboard?.writeText(url); $('#pl-share').textContent = 'Link copied'; }
+  };
+}
+
+function viewSharedPlaylist(d) {
+  const shared = decodeShare(d);
+  const songs = shared ? shared.songIds.map(songById).filter(Boolean) : [];
+  if (!shared || !songs.length) { main.innerHTML = '<p class="empty">This playlist link doesn’t work. <a href="#/">See all songs</a></p>'; return; }
+  main.innerHTML = `
+    <h1>${esc(shared.name)}</h1><p class="lede">Shared playlist · ${count(songs.length)}</p>
+    <div class="actions"><button class="btn primary" type="button" id="keep">Save to my playlists</button></div>
+    <ul class="songs">${songs.map((s) => songCard(s)).join('')}</ul>`;
+  bindFavToggles(main);
+  $('#keep').onclick = () => { location.hash = `#/mine/${encodeURIComponent(newPlaylist(shared.name, songs.map((s) => s.id)).id)}`; };
 }
 
 // ---------- views ----------
@@ -138,26 +288,38 @@ const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
 // Home (no playlistId) lists the playlists; a playlist page lists its songs. Searching lists matching songs.
 async function viewSongs(query = '', playlistId = null) {
-  const { artist } = state.data;
-  const groups = groupByPlaylist(state.data.songs);
-  const playlist = playlistId && groups.find((g) => g.id === playlistId);
+  // Both collections share the same topics; Verses keeps its album playlists as a second view.
+  const topicGroups = groupByPlaylist(state.data.songs, state.data.topics || state.data.playlists);
+  const albumGroups = state.data.topics ? groupByPlaylist(state.data.songs, state.data.playlists) : [];
+  const hasTopics = !!topicGroups[0]?.name;
+  const bookGroups = hasTopics ? groupByBook(state.data.songs) : [];
+  const byMode = { topic: topicGroups, album: albumGroups, book: bookGroups };
+  const mode = byMode[state.groupBy]?.length ? state.groupBy : 'topic';
+  const groups = byMode[mode];
+  const groupOptions = [['topic', currentCollection().groupLabel], ...(albumGroups.length ? [['album', 'Album']] : []), ['book', 'Book']];
+  const playlist = playlistId && [...topicGroups, ...albumGroups, ...bookGroups].find((g) => g.id === playlistId);
   if (playlistId && !playlist) { main.innerHTML = `<p class="empty">That playlist isn't here. <a href="#/">See all playlists</a></p>`; return; }
   const songs = playlist ? playlist.songs : state.data.songs;
   const route = location.hash.split('?')[0] || '#/';
   main.innerHTML = `
     ${playlist
-      ? `<a class="back" href="#/">‹ All playlists</a><h1>${esc(playlist.name)}</h1><p class="lede">${count(songs.length)}</p>`
+      ? `<a class="back" href="#/">‹ All playlists</a><h1>${esc(playlist.name)}</h1><p class="lede">${count(songs.length)}</p>
+        <div class="actions">${playlist.spotifyId ? `<a class="btn" href="https://open.spotify.com/playlist/${encodeURIComponent(playlist.spotifyId)}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}${copyButton}</div>
+        <p class="fine center" id="copy-status" aria-live="polite"></p>`
       : `<div class="seg collections" role="radiogroup" aria-label="Collection">${COLLECTIONS.map((c) =>
           `<button type="button" role="radio" data-collection="${c.id}" aria-checked="${c.id === state.collection}">${esc(c.name)}</button>`).join('')}</div>
-        <h1>${esc(currentCollection().name)}</h1><p class="lede">Read the Bible verses behind every ${esc(artist.name)} song.</p>`}
+        <h1>${esc(currentCollection().name)}</h1><p class="lede">Read the Bible verses behind every song.</p>`}
     <label class="search">
       <span class="skip">Search songs and verses</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="q" placeholder="${playlist ? 'Search this playlist' : 'Search a song, book or word'}" value="${esc(query)}" autocomplete="off">
     </label>
+    ${!playlist && hasTopics ? `<div class="seg group-by" role="radiogroup" aria-label="Group by">${groupOptions.map(([v, l]) =>
+      `<button type="button" role="radio" data-group-by="${v}" aria-checked="${mode === v}">By ${l.toLowerCase()}</button>`).join('')}</div>` : ''}
     <div id="list"></div>`;
   const input = $('#q');
   const list = $('#list');
+  if (playlist) $('#copy-spotify').onclick = (e) => copyForSpotify(songs, e.currentTarget, $('#copy-status'));
   main.querySelectorAll('[data-collection]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.collection === state.collection) return;
     useCollection(b.dataset.collection);
@@ -167,13 +329,19 @@ async function viewSongs(query = '', playlistId = null) {
     prefetchForOffline();
   }));
 
+  main.querySelectorAll('[data-group-by]').forEach((b) => b.addEventListener('click', () => {
+    state.groupBy = b.dataset.groupBy;
+    store.set('groupBy', state.groupBy);
+    render();
+  }));
+
   // Load passage text for search and snippets.
   const texts = new Map();
   await Promise.all(songs.map(async (s) => texts.set(s.id, await passageText(s))));
 
   const draw = () => {
     const q = input.value.trim().toLowerCase();
-    if (!q && !playlist && groups[0]?.name) {
+    if (!q && !playlist && hasTopics) {
       const isFull = (g) => g.name.includes('Full Collection');
       const ordered = [...groups.filter(isFull), ...groups.filter((g) => !isFull(g))];
       list.innerHTML = `<ul class="songs">${ordered.map((g) => `<li><a class="playlist-row" href="#/playlist/${encodeURIComponent(g.id)}">
@@ -199,21 +367,17 @@ async function viewSongs(query = '', playlistId = null) {
 }
 
 // Plain verse text of a song's passages, for search and snippets.
+// Lists only use text already on the device, so they never wait on the ESV API.
 async function passageText(s) {
-  const ps = await passagesFor(s);
+  const ps = await passagesFor(s, { savedOnly: true });
   return ps.filter((p) => !p.error).flatMap((p) => p.verses.map((v) => plain(v.text))).join(' ');
 }
 
 // Song list item shared by the Songs and Saved tabs; q highlights a search match in the snippet.
 function songCard(s, t = '', q = '') {
-  let snippet = esc(t.slice(0, 320));
-  if (q) {
-    const i = t.toLowerCase().indexOf(q);
-    if (i >= 0) {
-      const start = Math.max(0, i - 50);
-      snippet = (start ? '…' : '') + esc(t.slice(start, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length, i + q.length + 250));
-    }
-  }
+  let snippet = esc(t);
+  const i = q ? t.toLowerCase().indexOf(q) : -1;
+  if (i >= 0) snippet = esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
   const refs = (s.refs || []).map((r) => validateRef(r) || r).join(' · ') || 'Verses not mapped yet';
   return `<li><a class="song-card" href="#/song/${encodeURIComponent(s.id)}">
     ${s.artwork ? art(s) : ''}
@@ -249,7 +413,7 @@ async function viewSong(id) {
     <a class="back" href="#/">‹ All songs</a>
     <div class="song-head">${art(song)}<div>
       <h1>${esc(song.title)}</h1>
-      <p>${esc(artistOf(song).name)}${song.album ? ' · ' + esc(song.album) : ''}</p>
+      ${song.album ? `<p>${esc(song.album)}</p>` : ''}
     </div></div>
     ${song.spotifyTrackId
       ? `<div class="player"><iframe title="Play ${esc(song.title)} on Spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(song.spotifyTrackId)}?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>`
@@ -257,6 +421,7 @@ async function viewSong(id) {
     <div class="actions">
       <button class="btn primary" type="button" id="sing"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Sing along</button>
       <button class="btn" type="button" id="fav" aria-pressed="${fav}"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg>${fav ? 'Saved' : 'Save'}</button>
+      <button class="btn" type="button" id="add-pl"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h7M18 15v6M15 18h6"/></svg>Add to playlist</button>
       <button class="btn" type="button" id="share"><svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share</button>
       ${spotifyUrl ? `<a class="btn" href="${spotifyUrl}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}
     </div>
@@ -270,6 +435,7 @@ async function viewSong(id) {
     e.currentTarget.setAttribute('aria-pressed', String(on));
     e.currentTarget.lastChild.textContent = on ? 'Saved' : 'Save';
   };
+  $('#add-pl').onclick = () => addToPlaylistDialog(song);
   $('#share').onclick = async () => {
     const url = location.href;
     const text = `${song.title}: ${(song.refs || []).join(', ')}`;
@@ -277,8 +443,9 @@ async function viewSong(id) {
     else { await navigator.clipboard?.writeText(url); $('#share').lastChild.textContent = 'Link copied'; }
   };
 
+  const translation = state.translation;
   const passages = await passagesFor(song);
-  if (location.hash !== `#/song/${encodeURIComponent(id)}`) return; // navigated away
+  if (location.hash !== `#/song/${encodeURIComponent(id)}` || translation !== state.translation) return; // navigated away or switched translation
   const t = TRANSLATIONS[state.translation];
   let html = passages.length
     ? passages.map((p) => `<section class="passage"><h2>${esc(p.label)}<small title="${t.name}">${t.label}</small></h2><div class="scripture">${scriptureHTML(p)}</div></section>`).join('')
@@ -338,7 +505,16 @@ async function singAlong(song, passages) {
 
 async function viewFavorites() {
   const songs = allSongs().filter((s) => state.favorites.has(s.id));
-  main.innerHTML = `<h1>Saved</h1><p class="lede">Songs you save stay readable offline on this device.</p><div id="list"></div>`;
+  main.innerHTML = `<h1>Saved</h1>
+    <h2>My playlists</h2>
+    <ul class="songs">${state.playlists.map((p) => `<li><a class="playlist-row" href="#/mine/${encodeURIComponent(p.id)}">
+      <span>${esc(p.name)}</span><span class="n">${count(p.songIds.length)}</span><span aria-hidden="true">›</span></a></li>`).join('')}</ul>
+    <div class="actions"><button class="btn" type="button" id="new-pl">New playlist</button></div>
+    <h2>Saved songs</h2><p class="fine">Saved songs are readable offline in KJV and WEB.</p><div id="list"></div>`;
+  $('#new-pl').onclick = () => {
+    const name = prompt('Playlist name');
+    if (name?.trim()) location.hash = `#/mine/${encodeURIComponent(newPlaylist(name).id)}`;
+  };
   const list = $('#list');
   if (!songs.length) { list.innerHTML = '<p class="empty">Nothing saved yet. Tap Save on any song.</p>'; return; }
   const texts = await Promise.all(songs.map(passageText));
@@ -356,16 +532,20 @@ function viewSettings() {
       <div class="row"><div><strong>Appearance</strong><p>Auto follows your device.</p></div>
         <div class="seg" role="radiogroup" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) =>
           `<button type="button" role="radio" data-theme="${v}" aria-checked="${state.theme === v}">${l}</button>`).join('')}</div></div>
-      <div class="row"><div><strong>Offline reading</strong><p id="offline-status">Verses for every song are saved in both translations.</p></div>
+      <div class="row"><div><strong>Offline reading</strong><p id="offline-status">Save every song’s verses in KJV and WEB. ESV keeps only the passages you opened recently.</p></div>
         <button class="btn" type="button" id="offline">Save now</button></div>
-      ${artist.spotifyArtistId || artist.spotifyUser ? `<div class="row"><div><strong>Listen on Spotify</strong><p>Follow ${esc(artist.name)}.</p></div>
+      ${artist.spotifyArtistId || artist.spotifyUser ? `<div class="row"><div><strong>Listen on Spotify</strong><p>Follow the artist on Spotify.</p></div>
         <a class="btn" target="_blank" rel="noopener" href="${artist.spotifyArtistId ? `https://open.spotify.com/artist/${encodeURIComponent(artist.spotifyArtistId)}` : `https://open.spotify.com/user/${encodeURIComponent(artist.spotifyUser)}`}">Open</a></div>` : ''}
+      ${spotify.signedIn() ? `<div class="row"><div><strong>Spotify</strong><p>Signed in for playlist sync.</p></div>
+        <button class="btn" type="button" id="spotify-out">Sign out</button></div>` : ''}
       <div class="row"><div><strong>Map verses to songs</strong><p>For the artist: assign Bible references to each ${esc(currentCollection().name)} track.</p></div>
         <a class="btn" href="#/map">Edit</a></div>
     </div>
     <h2>About the translations</h2>
-    <p class="fine"><strong>KJV</strong>: King James Version (1769 text), public domain. <strong>WEB</strong>: World English Bible, public domain; it uses the name “Yahweh” where the KJV has “the LORD”.</p>`;
+    <p class="fine"><strong>KJV</strong>: King James Version (1769 text), public domain. <strong>WEB</strong>: World English Bible, public domain; it uses the name “Yahweh” where the KJV has “the LORD”.</p>
+    <p class="fine"><strong>ESV</strong>: Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.</p>`;
   $('#scale').oninput = (e) => setScale(+e.target.value);
+  if ($('#spotify-out')) $('#spotify-out').onclick = () => { spotify.signOut(); viewSettings(); };
   main.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
     setTheme(b.dataset.theme);
     main.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
@@ -373,7 +553,7 @@ function viewSettings() {
   $('#offline').onclick = async (e) => {
     e.currentTarget.disabled = true;
     const n = await prefetchForOffline(['kjv', 'web']);
-    $('#offline-status').textContent = `Saved ${n} book files for offline reading.`;
+    $('#offline-status').textContent = `Saved ${n} passages for offline reading.`;
   };
 }
 
@@ -441,19 +621,22 @@ function viewMap() {
 }
 
 // ---------- offline ----------
+// ESV is never prefetched: it's one API request per passage, and storage is capped.
 async function prefetchForOffline(translations = [state.translation]) {
-  if (!state.data) return 0;
-  const slugs = refSlugs(allSongs().flatMap((s) => s.refs || []));
-  const jobs = translations.flatMap((t) => slugs.map((slug) => loadBook(t, slug).catch(() => null)));
-  await Promise.all(jobs);
-  return jobs.length;
+  if (!state.data || translations.includes('esv')) return 0;
+  const refs = [...new Set(allSongs().flatMap((s) => s.refs || []))];
+  const saved = await Promise.all(refs.map(async (r) => {
+    const results = await Promise.allSettled(translations.map((t) => getPassage(t, r)));
+    return results.every((x) => x.status === 'fulfilled') ? 1 : 0;
+  }));
+  return saved.reduce((a, b) => a + b, 0);
 }
 
 // ---------- router ----------
 function render() {
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
   const parts = path.split('/').filter(Boolean);
-  const tab = parts[0] === 'favorites' ? 'favorites' : ['settings', 'map'].includes(parts[0]) ? 'settings' : 'songs';
+  const tab = ['favorites', 'mine', 'shared'].includes(parts[0]) ? 'favorites' : ['settings', 'map'].includes(parts[0]) ? 'settings' : 'songs';
   document.querySelectorAll('.tabbar a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.querySelector('.sing')?.remove();
 
@@ -462,8 +645,10 @@ function render() {
     document.title = song ? `${song.title} · Verses` : 'Verses';
     return viewSong(decodeURIComponent(parts[1]));
   }
-  document.title = `${currentCollection().name} · ${state.data.artist.name}`;
+  document.title = `${currentCollection().name} · Verses`;
   if (parts[0] === 'favorites') return viewFavorites();
+  if (parts[0] === 'mine' && parts[1]) return viewMyPlaylist(decodeURIComponent(parts[1]));
+  if (parts[0] === 'shared' && parts[1]) return viewSharedPlaylist(parts[1]);
   if (parts[0] === 'settings') return viewSettings();
   if (parts[0] === 'map') return viewMap();
   const playlistId = parts[0] === 'playlist' && parts[1] ? decodeURIComponent(parts[1]) : null;
@@ -475,7 +660,6 @@ window.addEventListener('hashchange', () => { render(); main.focus({ preventScro
 // ---------- boot ----------
 (async () => {
   setScale(state.scale);
-  document.querySelectorAll('.translation button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.t === state.translation)));
   try {
     await loadSongs();
   } catch {
@@ -483,7 +667,13 @@ window.addEventListener('hashchange', () => { render(); main.focus({ preventScro
     return;
   }
   showBanner();
+  let auth = null, authError = null;
+  try { auth = await spotify.finishSignIn(); } catch (e) { authError = e.message; }
   render();
   prefetchForOffline();
+  // Back from Spotify sign-in: carry on with the sync the user asked for.
+  if (authError && $('#sync-status')) $('#sync-status').textContent = authError;
+  const p = auth?.resume?.sync && myPlaylist(auth.resume.sync);
+  if (p && $('#sync-status')) syncToSpotify(p, $('#sync-status'));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

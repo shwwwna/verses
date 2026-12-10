@@ -1,5 +1,5 @@
 // Bump VERSION whenever the app shell files change.
-const VERSION = 'v7';
+const VERSION = 'v17';
 const SHELL = `shell-${VERSION}`;
 const BIBLE = 'bible-v1'; // Bible text never changes, so this cache survives app updates.
 const DATA = 'data';
@@ -11,12 +11,15 @@ const SHELL_FILES = [
   'fonts/AtkinsonHyperlegibleNext.woff2',
   'js/app.js',
   'js/bible.js',
+  'js/config.js',
   'js/books.js',
+  'js/spotify.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'data/songs.json',
+  'data/fighter-verses.json',
 ];
 
 self.addEventListener('install', (e) => {
@@ -49,15 +52,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Song list: network first so new songs show up, cache as fallback offline.
-  if (url.pathname.endsWith('/data/songs.json')) {
+  // Song lists: network first so new songs show up, cache as fallback offline.
+  if (/\/data\/(songs|fighter-verses)\.json$/.test(url.pathname)) {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
           if (res.ok) caches.open(DATA).then((c) => c.put(url.pathname, res.clone()));
           return res;
         })
-        .catch(async () => (await caches.match(url.pathname, { ignoreSearch: true })) || caches.match('data/songs.json')),
+        .catch(async () => (await caches.match(url.pathname, { ignoreSearch: true })) || caches.match(url.pathname.replace(/^.*\/data\//, 'data/'))),
     );
     return;
   }

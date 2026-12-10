@@ -1,7 +1,7 @@
 {
-  "name": "Verses · Buffalo Creative",
+  "name": "Verses",
   "short_name": "Verses",
-  "description": "Read the Bible verses behind Buffalo Creative's songs, in KJV or WEB.",
+  "description": "Read the Bible verses behind the songs, in KJV, WEB or ESV.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

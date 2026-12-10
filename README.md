@@ -3,10 +3,10 @@
 A Progressive Web App for reading the Bible verses behind Buffalo Creative's songs.
 
 - **Songs**: every track with the scripture it's drawn from, plus the Spotify player.
-- **KJV / WEB toggle**: both public-domain translations are bundled, so no API key or license is needed.
+- **KJV / WEB / ESV toggle**: KJV and WEB are public domain and bundled. ESV is fetched from Crossway's API when you open a song.
 - **Sing along**: full-screen, one verse at a time, large type, and the screen stays awake.
-- **Search**: by song title, book, reference or any word in the verses.
-- **Saved & offline**: save songs on the device. The verses for every song are cached, so they read offline.
+- **Search**: by song title, book, reference or any word in the verses. In ESV, word search only covers passages you've opened recently.
+- **Saved & offline**: save songs on the device. KJV and WEB verses are cached, so they read offline. ESV keeps up to 500 recently read verses.
 - **Map verses** (`#/map`): the artist assigns references to each track and exports `songs.json`.
 
 No build step. Plain HTML, CSS and JavaScript modules.
@@ -17,6 +17,30 @@ No build step. Plain HTML, CSS and JavaScript modules.
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
+
+## ESV setup
+
+Get a free non-commercial key at <https://api.esv.org/>. The key must never be committed.
+
+**Local development:** create `js/config.local.js` (gitignored):
+
+```js
+export const ESV_API_KEY = 'your-key';
+```
+
+**Public site:** deploy the proxy in `proxy/` to Cloudflare Workers, which keeps the key on the server.
+
+```sh
+cd proxy
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put ESV_API_KEY
+```
+
+Put the URL that `deploy` prints into `ESV_PROXY_URL` in `js/config.js`, bump `VERSION` in `sw.js`, and commit.
+If the site moves off `shwwwna.github.io`, update `ALLOWED` in `proxy/worker.js`.
+
+Until then, the public site shows "ESV isn't set up yet"; KJV and WEB work regardless.
 
 ## Publish on GitHub Pages
 
