@@ -11,3 +11,4 @@ scripts
 node_modules
 js/config.local.js
 *.md
+tests

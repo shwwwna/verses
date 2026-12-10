@@ -1,6 +1,8 @@
 import { TRANSLATIONS, getPassage, validateRef } from './bible.js';
 import * as spotify from './spotify.js';
 import { parseRef, BOOKS } from './books.js';
+import * as memory from './memory.js';
+import { STEPS, renderStep } from './practice.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');
@@ -19,6 +21,7 @@ const state = {
   theme: store.get('theme', 'auto'), // 'auto' | 'light' | 'dark'
   collection: store.get('collection', 'verses'),
   groupBy: store.get('groupBy', 'topic'), // home list: 'topic' | 'album' (Verses only) | 'book'
+  singHide: store.get('singHide', 'all'), // sing-along words: 'all' | 'letters' | 'none'
   all: {}, // collection id -> { data, published, usingDraft }
   data: null, // the current collection's { artist, songs, playlists }
   usingDraft: false,
@@ -59,6 +62,56 @@ function setData(data, usingDraft) {
 // Songs from every collection, so saved songs and shared links work whichever one is showing.
 const allSongs = () => Object.values(state.all).flatMap((c) => c.data.songs);
 const songById = (id) => allSongs().find((s) => s.id === id);
+
+// ---------- memorizing ----------
+// Progress per song, read once per render; songs dropped from the catalog are left out.
+let memCache = null;
+const memOf = (id) => (memCache ??= Object.fromEntries(memory.allItems().map((x) => [x.id, x])))[id] || null;
+const memItems = () => memory.allItems().map((x) => ({ ...x, song: songById(x.id) })).filter((x) => x.song);
+const dueItems = () => {
+  const today = memory.dayKey();
+  return memItems().filter((x) => memory.isDue(x, today)).sort((a, b) => a.due.localeCompare(b.due) || a.added.localeCompare(b.added));
+};
+const passageCount = (n) => `${n} ${n === 1 ? 'passage' : 'passages'}`;
+const refsOf = (song, sep = ' · ') => (song.refs || []).map((r) => validateRef(r) || r).join(sep);
+
+function updateBadge() {
+  const n = dueItems().length;
+  const tab = $('.tabbar [data-tab="memorize"]');
+  let badge = $('.badge', tab);
+  if (!n) { badge?.remove(); return; }
+  if (!badge) tab.append(badge = Object.assign(document.createElement('span'), { className: 'badge' }));
+  badge.innerHTML = `<span aria-hidden="true">${n > 99 ? '99+' : n}</span><span class="skip">, ${n} due</span>`;
+}
+
+function memNote(item, today = memory.dayKey()) {
+  const stage = memory.stage(item);
+  if (stage === 'new') return 'In your verses. Work through the steps to recite it.';
+  if (memory.isDue(item, today)) return 'Due for review today.';
+  return `${stage === 'memorized' ? 'Memorized' : 'Learning'}. Next review ${memory.relativeDay(item.due, today)}.`;
+}
+
+// Records a recital and says what happens next. r: { grade } or { score } (0-1, from typing).
+function recordRecital(song, r) {
+  const before = memory.getItem(song.id);
+  const grade = r.grade || memory.gradeForScore(r.score, !before || before.reps === 0);
+  const { item, rescheduled } = memory.recordResult(song.id, grade, { score: r.score ?? null, translation: state.translation });
+  memCache = null;
+  updateBadge();
+  const when = memory.relativeDay(item.due);
+  let message;
+  if (grade === 'again') message = `This one needs more work. It comes back ${when}.`;
+  else if (!rescheduled) message = `Extra practice done. The next review stays ${when}.`;
+  else if (memory.stage(item) === 'memorized') message = `Memorized. Next review ${when}.`;
+  else message = `Next review ${when}.`;
+  return { grade, item, message };
+}
+
+const CARDS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg>';
+
+// Stops speech, timers and the like left by the previous view.
+let teardown = null;
+let viewId = 0; // async views check this to stop drawing once the user has moved on
 
 // ---------- chrome ----------
 
@@ -125,6 +178,7 @@ function scriptureHTML(passage) {
   for (const v of passage.verses) {
     if (passage.multiChapter && v.c !== lastC) html += `<div class="chap">Chapter ${v.c}</div>`;
     lastC = v.c;
+    if (v.heading) html += `<p class="heading">${esc(v.heading)}</p>`;
     const text = v.text
       ? esc(v.text)
       : `<span class="omitted">This verse is not in the ${TRANSLATIONS[state.translation].name}.</span>`;
@@ -310,7 +364,8 @@ async function viewSongs(query = '', playlistId = null) {
         <p class="fine center" id="copy-status" aria-live="polite"></p>`
       : `<div class="seg collections" role="radiogroup" aria-label="Collection">${COLLECTIONS.map((c) =>
           `<button type="button" role="radio" data-collection="${c.id}" aria-checked="${c.id === state.collection}">${esc(c.name)}</button>`).join('')}</div>
-        <h1>${esc(currentCollection().name)}</h1><p class="lede">${esc(currentCollection().intro)}</p>`}
+        <h1>${esc(currentCollection().name)}</h1><p class="lede">${esc(currentCollection().intro)}</p>
+        ${dueNudge()}`}
     <label class="search">
       <span class="skip">Search songs and verses</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -380,12 +435,15 @@ function songCard(s, t = '', q = '') {
   let snippet = esc(t);
   const i = q ? t.toLowerCase().indexOf(q) : -1;
   if (i >= 0) snippet = esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
-  const refs = (s.refs || []).map((r) => validateRef(r) || r).join(' · ') || 'Verses not mapped yet';
+  const refs = refsOf(s) || 'Verses not mapped yet';
+  const mem = memOf(s.id);
+  const stage = mem && memory.stage(mem);
+  const pill = stage ? `<span class="pill${stage === 'memorized' ? ' done' : ''}">${stage === 'memorized' ? 'Memorized' : 'Learning'}</span>` : '';
   return `<li><a class="song-card" href="#/song/${encodeURIComponent(s.id)}">
     ${s.artwork ? art(s) : ''}
     <span class="meta">
       <span class="title">${esc(s.title)}${s.sample ? '<span class="pill">Sample</span>' : ''}</span>
-      ${refs === s.title ? '' : `<span class="refs">${esc(refs)}</span>`}
+      ${refs === s.title && !pill ? '' : `<span class="refs">${refs === s.title ? '' : esc(refs)}${pill}</span>`}
       <span class="snippet">${snippet}</span>
     </span></a>${favToggle(s)}</li>`;
 }
@@ -421,14 +479,23 @@ async function viewSong(id) {
       ? `<div class="player"><iframe title="Play ${esc(song.title)} on Spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(song.spotifyTrackId)}?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>`
       : `<div class="player-placeholder">No Spotify track linked to this song yet.</div>`}
     <div class="actions">
-      <button class="btn primary" type="button" id="sing"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Sing along</button>
+      <button class="btn primary" type="button" id="memorize">${CARDS_ICON}${memOf(song.id) ? 'Practice' : 'Memorize'}</button>
+      <button class="btn" type="button" id="sing"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Sing along</button>
       <button class="btn" type="button" id="fav" aria-pressed="${fav}"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg>${fav ? 'Saved' : 'Save'}</button>
       <button class="btn" type="button" id="add-pl"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h7M18 15v6M15 18h6"/></svg>Add to playlist</button>
       <button class="btn" type="button" id="share"><svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share</button>
       ${spotifyUrl ? `<a class="btn" href="${spotifyUrl}" target="_blank" rel="noopener">Open in Spotify</a>` : ''}
     </div>
+    ${memOf(song.id) ? `<p class="fine center"><a href="#/learn/${encodeURIComponent(song.id)}?from=song">${esc(memNote(memOf(song.id)))}</a></p>` : ''}
     <div id="passages"><p class="fine">Loading verses…</p></div>`;
 
+  $('#memorize').onclick = () => {
+    const first = memory.isEmpty();
+    memory.addItem(song.id);
+    memCache = null;
+    if (first) navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear progress
+    location.hash = `#/learn/${encodeURIComponent(song.id)}?from=song`;
+  };
 
   $('#fav').onclick = (e) => {
     const on = !state.favorites.has(song.id);
@@ -458,7 +525,11 @@ async function viewSong(id) {
   $('#passages').innerHTML = html;
   $('#sing').onclick = () => singAlong(song, passages);
   if (!passages.some((p) => !p.error) && !song.lyrics) $('#sing').disabled = true;
+  if (!passages.some((p) => !p.error)) $('#memorize').disabled = true;
 }
+
+const SING_HIDE = [['all', 'All words'], ['letters', 'First letters'], ['none', 'No words']];
+if (!SING_HIDE.some(([v]) => v === state.singHide)) state.singHide = 'all';
 
 // Full-screen, one verse (or lyric stanza) at a time, big type, screen kept awake.
 async function singAlong(song, passages) {
@@ -476,27 +547,55 @@ async function singAlong(song, passages) {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', `Sing along: ${song.title}`);
   el.innerHTML = `
-    <div class="sing-top"><span>${esc(song.title)} · ${TRANSLATIONS[state.translation].label}</span><button type="button" data-close>Done</button></div>
-    <div class="sing-body" aria-live="polite"><p class="sing-text"></p></div>
+    <div class="sing-top"><span>${esc(song.title)} · ${TRANSLATIONS[state.translation].label}</span>
+      <div class="sing-tools"><button type="button" data-hide></button><button type="button" data-close>Done</button></div></div>
+    <div class="sing-body" aria-live="polite"><p class="sing-text"></p><p class="sing-hint">Tap to show the words</p></div>
     <div class="sing-nav"><button type="button" data-prev>‹ Back</button><span></span><button type="button" data-next>Next ›</button></div>`;
   document.body.append(el);
+  // Sing from memory: show only first letters, or no words, until you tap to check yourself.
+  let revealed = false;
+  const hiding = () => state.singHide !== 'all' && !revealed;
+  const textOf = (text) => (!hiding() ? esc(text) : memory.tokenize(text).map((t) => {
+    if (!t.word) return esc(t.gap);
+    return state.singHide === 'letters' ? esc(t.word[0]) : `<span class="sing-blank" style="--w:${Math.min(t.word.length, 10)}"></span>`;
+  }).join(''));
   const draw = () => {
-    $('.sing-text', el).innerHTML = `<span class="sing-ref">${esc(slides[i].ref)}</span>${esc(slides[i].text)}`;
+    $('.sing-text', el).innerHTML = `<span class="sing-ref">${esc(slides[i].ref)}</span>${textOf(slides[i].text)}`;
+    $('.sing-hint', el).hidden = !hiding();
+    $('[data-hide]', el).textContent = SING_HIDE.find(([v]) => v === state.singHide)[1];
     $('.sing-nav span', el).textContent = `${i + 1} / ${slides.length}`;
     $('[data-prev]', el).disabled = i === 0;
     $('[data-next]', el).disabled = i === slides.length - 1;
   };
-  const go = (d) => { i = Math.max(0, Math.min(slides.length - 1, i + d)); draw(); };
-  const close = () => { wakeLock?.release?.(); el.remove(); document.removeEventListener('keydown', onKey); $('#sing')?.focus(); };
+  const go = (d) => {
+    const n = Math.max(0, Math.min(slides.length - 1, i + d));
+    if (n !== i) { i = n; revealed = false; }
+    draw();
+  };
+  const advance = () => { if (hiding()) { revealed = true; draw(); } else go(1); };
+  const close = () => {
+    wakeLock?.release?.();
+    el.remove();
+    document.removeEventListener('keydown', onKey);
+    if (teardown === close) { teardown = null; $('#sing')?.focus(); }
+  };
+  teardown = close;
   const onKey = (e) => {
     if (e.key === 'Escape') close();
-    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); advance(); }
     if (e.key === 'ArrowLeft') go(-1);
   };
   $('[data-prev]', el).onclick = () => go(-1);
   $('[data-next]', el).onclick = () => go(1);
   $('[data-close]', el).onclick = close;
-  $('.sing-body', el).onclick = () => go(1);
+  $('[data-hide]', el).onclick = () => {
+    const k = SING_HIDE.findIndex(([v]) => v === state.singHide);
+    state.singHide = SING_HIDE[(k + 1) % SING_HIDE.length][0];
+    store.set('singHide', state.singHide);
+    revealed = false;
+    draw();
+  };
+  $('.sing-body', el).onclick = advance;
   let x0 = null;
   el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   el.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); x0 = null; });
@@ -524,6 +623,278 @@ async function viewFavorites() {
   bindFavToggles(list);
 }
 
+// ---------- memorize views ----------
+
+function dueNudge() {
+  const n = dueItems().length;
+  return n ? `<a class="nudge" href="#/review">${CARDS_ICON}<span><strong>${passageCount(n)} to review</strong><span>A few minutes keeps them fresh.</span></span><span aria-hidden="true">›</span></a>` : '';
+}
+
+// Memorize tab: streak, what's due, and every passage you're learning.
+function viewMemorize() {
+  const today = memory.dayKey();
+  const items = memItems();
+  const due = dueItems();
+  const fresh = items.filter((x) => memory.stage(x) === 'new').sort((a, b) => b.added.localeCompare(a.added));
+  const later = items.filter((x) => x.last != null && !memory.isDue(x, today)).sort((a, b) => a.due.localeCompare(b.due));
+  const memorized = items.filter((x) => memory.stage(x) === 'memorized').length;
+  const { days, practicedToday } = memory.streak(today);
+  const row = (x, when) => {
+    const refs = refsOf(x.song);
+    const pct = Math.round(memory.strength(x) * 100);
+    return `<li><a class="mem-row" href="#/learn/${encodeURIComponent(x.id)}">
+      <span class="meta"><span class="title">${esc(x.song.title)}</span>${refs && refs !== x.song.title ? `<span class="refs">${esc(refs)}</span>` : ''}</span>
+      <span class="when">${when}</span>
+      <span class="strength" style="--p:${pct / 100}" title="${pct}% of the way to memorized"><span class="skip">${pct}% of the way to memorized</span></span>
+    </a></li>`;
+  };
+  const section = (title, rows, when) => (rows.length ? `<h2>${title}</h2><ul class="songs mem-list">${rows.map((x) => row(x, when(x))).join('')}</ul>` : '');
+
+  main.innerHTML = `
+    <h1>Memorize</h1>
+    <p class="lede">Learn a passage in four short steps, then keep it with quick reviews that space out as it sticks.</p>
+    ${items.length ? `
+      <div class="stats">
+        <div><strong>${days}</strong><span>${days === 1 ? 'day' : 'days'} in a row</span></div>
+        <div><strong>${memorized}</strong><span>memorized</span></div>
+        <div><strong>${items.length - memorized}</strong><span>learning</span></div>
+      </div>
+      <ol class="week" aria-label="Practice in the last 7 days">${memory.recentDays(7, today).map((d) => {
+        const date = new Date(`${d.day}T12:00`);
+        return `<li class="${d.count ? 'on' : ''}${d.day === today ? ' today' : ''}"><span aria-hidden="true">${date.toLocaleDateString('en', { weekday: 'narrow' })}</span><span class="skip">${date.toLocaleDateString('en', { weekday: 'long' })}: ${d.count ? `${d.count} ${d.count === 1 ? 'recital' : 'recitals'}` : 'no practice'}</span></li>`;
+      }).join('')}</ol>
+      ${due.length ? '' : `<p class="fine center">${later.length ? `All caught up. Next review ${memory.relativeDay(later[0].due, today)}.` : 'Nothing to review yet.'}</p>`}
+      <div class="actions">
+        ${due.length ? `<a class="btn primary" href="#/review">${CARDS_ICON}Review ${passageCount(due.length)}</a>` : ''}
+        ${items.length >= 2 ? '<a class="btn" href="#/quiz">Name the reference</a>' : ''}
+      </div>
+      ${days && !practicedToday && !due.length ? '<p class="fine center">Recite any passage today to keep your streak going.</p>' : ''}
+      ${section('Due today', due, () => 'Due')}
+      ${section('New', fresh, () => 'Start')}
+      ${section('Coming up', later, (x) => esc(memory.relativeDay(x.due, today)))}
+      <h2>How reviews work</h2>
+      <p class="fine">Each good recital spaces the next review further out: 1 day, 3 days, about a week, then weeks. Forget one and it comes back tomorrow. A passage counts as memorized once you can recite it after three weeks. Practicing early never delays a review.</p>`
+    : `<p class="empty">Nothing here yet. Open any song and tap <strong>Memorize</strong> to start learning its verses.</p>
+      <div class="actions"><a class="btn primary" href="#/">Choose a song</a>${state.collection !== 'fighter' ? '<button class="btn" type="button" id="go-fighter">Browse Fighter Verses</button>' : ''}</div>
+      <p class="fine center">Fighter Verses is a Bible memory program set to music, a ready-made place to start.</p>`}`;
+  const fighter = $('#go-fighter');
+  if (fighter) fighter.onclick = () => { useCollection('fighter'); showBanner(); location.hash = '#/'; };
+}
+
+// Learn page: the four practice steps for one song's passage.
+async function viewLearn(id, step, from) {
+  const song = songById(id);
+  if (!song) { main.innerHTML = '<p class="empty">That song isn’t here. <a href="#/memorize">See your verses</a></p>'; return; }
+  const me = viewId;
+  if (!STEPS.some((s) => s.id === step)) step = 'read';
+  const refs = refsOf(song);
+  const t = TRANSLATIONS[state.translation];
+  const back = from === 'song' ? [`#/song/${encodeURIComponent(id)}`, song.title] : ['#/memorize', 'Memorize'];
+  main.innerHTML = `
+    <a class="back" href="${back[0]}">‹ ${esc(back[1])}</a>
+    <h1>${esc(song.title)}</h1>
+    ${refs && refs !== song.title ? `<p class="lede">${esc(refs)}</p>` : ''}
+    <p class="fine center" id="mem-status" aria-live="polite"></p>
+    ${song.spotifyTrackId ? `<div class="player compact"><iframe title="Play ${esc(song.title)} on Spotify" src="https://open.spotify.com/embed/track/${encodeURIComponent(song.spotifyTrackId)}?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>` : ''}
+    <div class="seg steps" role="radiogroup" aria-label="Practice step">${STEPS.map((s) => `<button type="button" role="radio" data-go="${s.id}">${s.label}</button>`).join('')}</div>
+    <div id="practice"><p class="fine">Loading verses…</p></div>
+    <p class="center" id="mem-remove"></p>`;
+
+  const drawStatus = () => {
+    const item = memory.getItem(id);
+    const status = $('#mem-status');
+    if (!status) return;
+    if (!item) {
+      status.innerHTML = 'Not in your verses. <button class="link" type="button" id="mem-add">Add it</button>';
+      $('#mem-add').onclick = () => { memory.addItem(id); memCache = null; drawStatus(); };
+      $('#mem-remove').innerHTML = '';
+      return;
+    }
+    const other = item.t && item.t !== state.translation && TRANSLATIONS[item.t];
+    status.innerHTML = esc(memNote(item)) + (other ? ` You’ve been reciting it in the ${esc(other.label)}. <button class="link" type="button" id="use-t">Switch to ${esc(other.label)}</button>` : '');
+    if (other) $('#use-t').onclick = () => $(`.translation [data-t="${item.t}"]`).click();
+    $('#mem-remove').innerHTML = '<button class="link" type="button" id="mem-del">Remove from my verses</button>';
+    $('#mem-del').onclick = () => {
+      if (!confirm(`Stop memorizing “${song.title}”? Its review history will be deleted.`)) return;
+      memory.removeItem(id);
+      memCache = null;
+      updateBadge();
+      drawStatus();
+    };
+  };
+  drawStatus();
+
+  const passages = await passagesFor(song);
+  if (me !== viewId) return;
+  let cleanup = () => {};
+  teardown = () => cleanup();
+  const go = (s, focus) => {
+    cleanup();
+    step = s;
+    main.querySelectorAll('[data-go]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.go === s)));
+    history.replaceState(null, '', `#/learn/${encodeURIComponent(id)}?step=${s}${from ? `&from=${encodeURIComponent(from)}` : ''}`);
+    cleanup = renderStep($('#practice'), s, {
+      passages,
+      tLabel: t.label,
+      autoFocus: focus,
+      onStep: (n) => { go(n, true); $('.steps').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+      onResult: (r) => { const { message } = recordRecital(song, r); drawStatus(); return message; },
+      next: { label: 'Done', run: () => { location.hash = '#/memorize'; } },
+    });
+  };
+  main.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.go !== step) go(b.dataset.go, true); }));
+  go(step, false);
+}
+
+// Review session: recite each due passage in turn, then a summary.
+async function viewReview() {
+  const queue = dueItems();
+  if (!queue.length) {
+    main.innerHTML = `<a class="back" href="#/memorize">‹ Memorize</a><h1>Review</h1>
+      <p class="empty">Nothing is due right now. <a href="#/memorize">See your verses</a></p>`;
+    return;
+  }
+  const me = viewId;
+  const grades = [];
+  let i = 0;
+  let shown = 0;
+  let cleanup = () => {};
+  teardown = () => cleanup();
+
+  const finish = () => {
+    cleanup();
+    shown++;
+    const good = grades.filter((g) => g === 'good' || g === 'easy').length;
+    const shaky = grades.filter((g) => g === 'hard').length;
+    const forgot = grades.filter((g) => g === 'again').length;
+    const { days } = memory.streak();
+    main.innerHTML = `
+      <h1>Review done</h1>
+      <p class="lede">${grades.length ? `You recited ${passageCount(grades.length)}.` : 'You skipped them all. They’ll wait for you.'}</p>
+      ${grades.length ? `<div class="stats">
+        <div><strong>${good}</strong><span>recalled well</span></div>
+        <div><strong>${shaky}</strong><span>shaky</span></div>
+        <div><strong>${forgot}</strong><span>to relearn</span></div>
+      </div>` : ''}
+      ${days ? `<p class="fine center">${days} ${days === 1 ? 'day' : 'days'} in a row.</p>` : ''}
+      <div class="actions"><a class="btn primary" href="#/memorize">Back to Memorize</a></div>`;
+  };
+  const advance = () => {
+    i++;
+    if (i < queue.length) { show(); window.scrollTo(0, 0); } else finish();
+  };
+  const show = async () => {
+    cleanup();
+    const mine = ++shown;
+    const song = queue[i].song;
+    const refs = refsOf(song);
+    main.innerHTML = `
+      <a class="back" href="#/memorize">‹ Memorize</a>
+      <h1>Review</h1>
+      <p class="lede">${i + 1} of ${queue.length}${refs === song.title ? '' : ` · ${esc(song.title)}`}</p>
+      <div id="practice"><p class="fine">Loading verses…</p></div>
+      <p class="center"><button class="link" type="button" id="skip">Skip for now</button></p>`;
+    $('#skip').onclick = advance;
+    const passages = await passagesFor(song);
+    if (me !== viewId || mine !== shown) return;
+    cleanup = renderStep($('#practice'), 'recite', {
+      passages,
+      tLabel: TRANSLATIONS[state.translation].label,
+      autoFocus: true,
+      onStep: () => {},
+      onResult: (r) => {
+        const { grade, message } = recordRecital(song, r);
+        if ($('#skip')) { grades.push(grade); $('#skip').parentElement.remove(); } // retries don't count twice
+        return message;
+      },
+      next: { label: i < queue.length - 1 ? 'Next passage ›' : 'Finish', run: advance },
+    });
+  };
+  show();
+}
+
+// Reference quiz: a verse from one of your passages and four references to choose from.
+const refLabel = (song) => refsOf(song, '; ');
+// Whether any reference in `label` includes verse c:v of `book`.
+const covers = (label, book, c, v) => label.split('; ').some((r) => {
+  const p = parseRef(r);
+  if (!p || p.book !== book) return false;
+  const afterStart = c > p.start.c || (c === p.start.c && (p.start.v == null || v >= p.start.v));
+  const beforeEnd = c < p.end.c || (c === p.end.c && (p.end.v == null || v <= p.end.v));
+  return afterStart && beforeEnd;
+});
+
+function viewQuiz() {
+  const items = memItems();
+  if (items.length < 2) {
+    main.innerHTML = `<a class="back" href="#/memorize">‹ Memorize</a><h1>Name the reference</h1>
+      <p class="empty">Add at least two passages to your verses, then come back to test which reference each verse is from.</p>`;
+    return;
+  }
+  const me = viewId;
+  const total = Math.min(10, Math.max(5, items.length));
+  const catalog = [...new Set(allSongs().filter((s) => s.refs?.length).map(refLabel))];
+  const shuffle = (a) => memory.shuffled(a.length).map((i) => a[i]);
+  let n = 0;
+  let score = 0;
+  let lastId = null;
+
+  const ask = async () => {
+    const pick = shuffle(items.filter((x) => x.id !== lastId))[0];
+    lastId = pick.id;
+    const answer = refLabel(pick.song);
+    const passages = await passagesFor(pick.song);
+    if (me !== viewId) return;
+    const verses = (pick.song.refs || []).flatMap((r, k) => {
+      const p = passages[k];
+      return p && !p.error ? p.verses.filter((v) => v.text).map((v) => ({ ...v, book: parseRef(r).book })) : [];
+    });
+    if (!verses.length) {
+      main.innerHTML = `<a class="back" href="#/memorize">‹ Memorize</a><h1>Name the reference</h1>
+        <p class="empty">${esc(passages.find((p) => p.error)?.error || 'These verses couldn’t be loaded.')}</p>`;
+      return;
+    }
+    const verse = shuffle(verses)[0];
+    // Wrong answers: your other passages first (the ones easy to mix up), then the rest of the catalog.
+    // Leave out any that also contain this verse.
+    const fits = (l) => l !== answer && !covers(l, verse.book, verse.c, verse.v);
+    const mine = shuffle([...new Set(items.map((x) => refLabel(x.song)))].filter(fits));
+    const rest = shuffle(catalog.filter((l) => fits(l) && !mine.includes(l)));
+    const options = shuffle([answer, ...[...mine, ...rest].slice(0, 3)]);
+    main.innerHTML = `
+      <a class="back" href="#/memorize">‹ Memorize</a>
+      <h1>Name the reference</h1>
+      <p class="lede">Question ${n + 1} of ${total} · ${TRANSLATIONS[state.translation].label}</p>
+      <blockquote class="quiz-verse">${esc(verse.text)}</blockquote>
+      <div class="quiz-options">${options.map((o) => `<button type="button" class="btn" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+      <p class="center" id="quiz-feedback" aria-live="polite"></p>
+      <div class="actions" id="quiz-next" hidden><button class="btn primary" type="button">${n + 1 < total ? 'Next question ›' : 'See your score'}</button></div>`;
+    main.querySelector('.quiz-options').onclick = (e) => {
+      const b = e.target.closest('[data-o]');
+      if (!b) return;
+      const right = b.dataset.o === answer;
+      if (right) score++;
+      main.querySelectorAll('[data-o]').forEach((x) => {
+        x.disabled = true;
+        if (x.dataset.o === answer) x.classList.add('right');
+        else if (x === b) x.classList.add('wrong');
+      });
+      $('#quiz-feedback').textContent = right ? 'Right.' : `It’s ${answer}.`;
+      $('#quiz-next').hidden = false;
+      $('#quiz-next button').focus();
+    };
+    $('#quiz-next button').onclick = () => { n++; window.scrollTo(0, 0); if (n < total) ask(); else done(); };
+  };
+  const done = () => {
+    main.innerHTML = `
+      <h1>Quiz done</h1>
+      <p class="lede">You named ${score} of ${total} references.</p>
+      <div class="actions"><button class="btn primary" type="button" id="quiz-again">Play again</button><a class="btn" href="#/memorize">Back to Memorize</a></div>`;
+    $('#quiz-again').onclick = () => viewQuiz();
+  };
+  ask();
+}
+
 function viewSettings() {
   const artist = state.data.artist;
   main.innerHTML = `
@@ -536,6 +907,9 @@ function viewSettings() {
           `<button type="button" role="radio" data-theme="${v}" aria-checked="${state.theme === v}">${l}</button>`).join('')}</div></div>
       <div class="row"><div><strong>Offline reading</strong><p id="offline-status">Save every song’s verses in KJV and WEB. ESV keeps only the passages you opened recently.</p></div>
         <button class="btn" type="button" id="offline">Save now</button></div>
+      <div class="row stack"><div><strong>Back up your progress</strong><p id="backup-status" aria-live="polite">Your verses, review schedule, saved songs and playlists live only on this device. Keep a copy, or move them to another device.</p></div>
+        <div class="row-actions"><button class="btn" type="button" id="backup">Back up</button>
+          <label class="btn">Restore<input type="file" id="restore" accept="application/json,.json" hidden></label></div></div>
       ${artist.spotifyArtistId || artist.spotifyUser ? `<div class="row"><div><strong>Listen on Spotify</strong><p>Follow the artist on Spotify.</p></div>
         <a class="btn" target="_blank" rel="noopener" href="${artist.spotifyArtistId ? `https://open.spotify.com/artist/${encodeURIComponent(artist.spotifyArtistId)}` : `https://open.spotify.com/user/${encodeURIComponent(artist.spotifyUser)}`}">Open</a></div>` : ''}
       ${spotify.signedIn() ? `<div class="row"><div><strong>Spotify</strong><p>Signed in for playlist sync.</p></div>
@@ -557,6 +931,38 @@ function viewSettings() {
     const n = await prefetchForOffline(['kjv', 'web']);
     $('#offline-status').textContent = `Saved ${n} passages for offline reading.`;
   };
+  $('#backup').onclick = () => {
+    const backup = { app: 'verses', version: 1, exported: new Date().toISOString(),
+      memory: memory.exportData(), favorites: [...state.favorites], playlists: state.playlists };
+    download(`verses-backup-${memory.dayKey()}.json`, JSON.stringify(backup, null, 2) + '\n');
+  };
+  $('#restore').onchange = async (e) => {
+    const status = $('#backup-status');
+    try {
+      const backup = JSON.parse(await e.target.files[0].text());
+      if (backup?.app !== 'verses') throw new Error('it isn’t a Verses backup');
+      if (backup.memory) memory.importData(backup.memory);
+      for (const id of Array.isArray(backup.favorites) ? backup.favorites : []) if (typeof id === 'string') state.favorites.add(id);
+      store.set('favorites', [...state.favorites]);
+      for (const p of Array.isArray(backup.playlists) ? backup.playlists : []) {
+        if (typeof p?.id !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.songIds) || myPlaylist(p.id)) continue;
+        state.playlists.push({ id: p.id, name: p.name, songIds: p.songIds.filter((x) => typeof x === 'string'), spotifyId: typeof p.spotifyId === 'string' ? p.spotifyId : null });
+      }
+      savePlaylists();
+      memCache = null;
+      updateBadge();
+      status.textContent = 'Restored. The backup was merged with what was already here; for each passage, the more recent progress was kept.';
+    } catch (err) {
+      status.textContent = `That file couldn’t be restored: ${err.message}.`;
+    }
+    e.target.value = '';
+  };
+}
+
+function download(name, text) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // Verse-mapping editor: edits a local draft and exports songs.json for the repo.
@@ -604,12 +1010,7 @@ function viewMap() {
     setData(data, true);
     showBanner();
   });
-  $('#export').onclick = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: fileName });
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  $('#export').onclick = () => download(fileName, JSON.stringify(data, null, 2) + '\n');
   $('#import').onchange = async (e) => {
     try {
       const imported = JSON.parse(await e.target.files[0].text());
@@ -638,14 +1039,34 @@ async function prefetchForOffline(translations = [state.translation]) {
 function render() {
   const [path, qs] = location.hash.replace(/^#/, '').split('?');
   const parts = path.split('/').filter(Boolean);
-  const tab = ['favorites', 'mine', 'shared'].includes(parts[0]) ? 'favorites' : ['settings', 'map'].includes(parts[0]) ? 'settings' : 'songs';
+  const tab = ['favorites', 'mine', 'shared'].includes(parts[0]) ? 'favorites'
+    : ['settings', 'map'].includes(parts[0]) ? 'settings'
+    : ['memorize', 'learn', 'review', 'quiz'].includes(parts[0]) ? 'memorize' : 'songs';
   document.querySelectorAll('.tabbar a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const done = teardown;
+  teardown = null;
+  done?.();
   document.querySelector('.sing')?.remove();
+  globalThis.speechSynthesis?.cancel();
+  viewId++;
+  memCache = null;
+  updateBadge();
 
   if (parts[0] === 'song' && parts[1]) {
     const song = songById(decodeURIComponent(parts[1]));
     document.title = song ? `${song.title} · Verses` : 'Verses';
     return viewSong(decodeURIComponent(parts[1]));
+  }
+  if (parts[0] === 'learn' && parts[1]) {
+    const song = songById(decodeURIComponent(parts[1]));
+    const q = new URLSearchParams(qs);
+    document.title = song ? `Memorize ${song.title} · Verses` : 'Verses';
+    return viewLearn(decodeURIComponent(parts[1]), q.get('step'), q.get('from'));
+  }
+  const memViews = { memorize: ['Memorize', viewMemorize], review: ['Review', viewReview], quiz: ['Name the reference', viewQuiz] };
+  if (memViews[parts[0]]) {
+    document.title = `${memViews[parts[0]][0]} · Verses`;
+    return memViews[parts[0]][1]();
   }
   document.title = `${currentCollection().name} · Verses`;
   if (parts[0] === 'favorites') return viewFavorites();

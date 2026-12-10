@@ -33,7 +33,10 @@ async function bundledVerses(translation, p) {
     const chap = book.chapters[c - 1];
     const from = c === p.start.c && p.start.v ? p.start.v : 1;
     const to = c === p.end.c && p.end.v ? Math.min(p.end.v, chap.length) : chap.length;
-    for (let v = from; v <= to; v++) verses.push({ c, v, text: chap[v - 1] ?? '' });
+    for (let v = from; v <= to; v++) {
+      const heading = book.headings?.[`${c}:${v}`]; // KJV psalm titles, printed above the verse
+      verses.push(heading ? { c, v, text: chap[v - 1] ?? '', heading } : { c, v, text: chap[v - 1] ?? '' });
+    }
   }
   if (!verses.length) throw new Error(`No verses found for "${formatRef(p)}"`);
   return verses;
@@ -130,7 +133,7 @@ async function esvVerses(p, savedOnly) {
   return verses;
 }
 
-// Returns { label, multiChapter, verses: [{ c, v, text }] } or throws on a bad reference.
+// Returns { label, multiChapter, verses: [{ c, v, text, heading? }] } or throws on a bad reference.
 // savedOnly never calls the ESV API: it returns what's already on the device or throws.
 export async function getPassage(translation, ref, { savedOnly = false } = {}) {
   const p = parseRef(ref);

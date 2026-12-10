@@ -6,6 +6,7 @@
 //
 // Output per book: { "name": "Psalms", "chapters": [["verse 1", "verse 2", ...], ...] }
 // WEB poetry keeps its line breaks as "\n" inside a verse.
+// KJV Psalms also gets "headings": { "23:1": "A Psalm of David.", "119:1": "ALEPH", ... }, shown above that verse.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -25,6 +26,34 @@ function kjvVerse(raw) {
       .replace(/<CM>/g, '') // paragraph marks
       .replace(/<\/?[A-Za-z]{1,3}>/g, ''), // italics, red letter, OT-quote markers
   );
+}
+
+// Printed KJV Bibles set psalm titles ("A Psalm of David.") and Psalm 119's acrostic letters ("ALEPH.")
+// above the verse, but the source merges them into the verse text. Move them out, so verse 1 reads
+// (and is memorized) as printed. The WEB source already leaves titles out.
+const PSALM_TITLE = /^(To the chief Musician|A Psalm|A Song|A Prayer|Shiggaion|Michtam|Maschil|David's Psalm)\b/;
+const TITLE_ENDS = { 18: 'And he said,', 54: 'with us?' }; // titles that run past their first full stop
+
+function splitPsalmHeadings(chapters) {
+  const headings = {};
+  chapters.forEach((verses, i) => {
+    const c = i + 1;
+    if (PSALM_TITLE.test(verses[0])) {
+      const end = TITLE_ENDS[c] ? verses[0].indexOf(TITLE_ENDS[c]) + TITLE_ENDS[c].length : verses[0].indexOf('. ') + 1;
+      if (end <= 0) throw new Error(`Can't find the end of the title of Psalm ${c}`);
+      headings[`${c}:1`] = verses[0].slice(0, end).trim();
+      verses[0] = verses[0].slice(end).trim();
+    }
+    if (c === 119) {
+      for (let v = 0; v < verses.length; v += 8) {
+        const m = verses[v].match(/^([A-Z]+)\. /);
+        if (!m) throw new Error(`Missing acrostic letter at Psalm 119:${v + 1}`);
+        headings[`119:${v + 1}`] = m[1];
+        verses[v] = verses[v].slice(m[0].length);
+      }
+    }
+  });
+  return headings;
 }
 
 for (const t of ['kjv', 'web']) fs.mkdirSync(path.join(root, 'data/bible', t), { recursive: true });
@@ -57,7 +86,9 @@ for (const book of BOOKS) {
   const webClean = web.map((chap) => Array.from(chap ?? [], (v) => tidy(v ?? '')));
   webClean.forEach((chap) => (verseCount.web += chap.length));
 
-  fs.writeFileSync(path.join(root, 'data/bible/kjv', `${book.slug}.json`), JSON.stringify({ name: book.name, chapters: kjv }));
+  const kjvOut = { name: book.name, chapters: kjv };
+  if (book.name === 'Psalms') kjvOut.headings = splitPsalmHeadings(kjv);
+  fs.writeFileSync(path.join(root, 'data/bible/kjv', `${book.slug}.json`), JSON.stringify(kjvOut));
   fs.writeFileSync(path.join(root, 'data/bible/web', `${book.slug}.json`), JSON.stringify({ name: book.name, chapters: webClean }));
 }
 console.log(`Wrote 66 books. KJV verses: ${verseCount.kjv}, WEB verses: ${verseCount.web}`);
