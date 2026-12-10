@@ -1,5 +1,5 @@
 // Bump VERSION whenever the app shell files change.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL = `shell-${VERSION}`;
 const BIBLE = 'bible-v1'; // Bible text never changes, so this cache survives app updates.
 const DATA = 'data';

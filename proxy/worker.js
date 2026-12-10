@@ -1,6 +1,6 @@
 // Cloudflare Worker that forwards passage requests to the ESV API, so the API key never reaches the browser.
 // The origin check stops other websites from using the proxy, but not scripts that fake the header.
-const ALLOWED = [/^https:\/\/shwwwna\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const ALLOWED = [/^https:\/\/verses\.bysnstudio\.com$/, /^https:\/\/shwwwna\.github\.io$/,/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 
 export default {
   async fetch(request, env) {
