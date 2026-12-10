@@ -84,7 +84,13 @@ async function request(qs) {
 }
 
 async function fetchPassage(label, startC) {
-  const res = await request(new URLSearchParams({ q: label, ...PARAMS }));
+  const qs = new URLSearchParams({ q: label, ...PARAMS });
+  let res = await request(qs);
+  if (res.status === 429) { // shared key is rate-limited: wait briefly and try once more
+    await new Promise((r) => setTimeout(r, 3000));
+    res = await request(qs);
+  }
+  if (res.status === 429) throw new Error('ESV is busy right now. Try again in a minute, or choose KJV or WEB.');
   if (!res.ok) throw new Error(`Couldn't load ${label} (ESV API ${res.status})`);
   const json = await res.json();
   const verses = splitVerses((json.passages || []).join('\n'), startC);

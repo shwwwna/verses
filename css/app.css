@@ -113,7 +113,7 @@ h2::after { content: ''; display: block; width: 3rem; margin: 0.6rem auto 0; bor
 .lede { color: var(--muted); margin: -0.4rem 0 1.25rem; text-align: center; }
 
 /* Search */
-.search { position: relative; margin: 1.5rem 0 1rem; }
+.search { display: block; position: relative; margin: 1.5rem 0 1rem; }
 .search input {
   width: 100%; min-height: 2.75rem; padding: 0.5rem 0.8rem 0.5rem 2.5rem;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card);

@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#9a4f1c"/>
+  <rect width="512" height="512" rx="112" fill="#f7f1e6"/>
   <!-- open book -->
-  <path d="M96 168c56-20 112-16 160 16v220c-48-32-104-36-160-16z" fill="#f6f1e7"/>
-  <path d="M416 168c-56-20-112-16-160 16v220c48-32 104-36 160-16z" fill="#efe4d2"/>
-  <!-- music note rising from the page: cream outline, brown fill -->
-  <g stroke="#f6f1e7" stroke-width="40" stroke-linecap="round" fill="none">
+  <path d="M96 168c56-20 112-16 160 16v220c-48-32-104-36-160-16z" fill="#b0141d"/>
+  <path d="M416 168c-56-20-112-16-160 16v220c48-32 104-36 160-16z" fill="#930f18"/>
+  <!-- music note rising from the page: cream outline, red fill -->
+  <g stroke="#f7f1e6" stroke-width="40" stroke-linecap="round" fill="none">
     <path d="M300 96v128"/><path d="M300 96c24 6 44 20 52 44"/>
   </g>
-  <ellipse cx="282" cy="228" rx="40" ry="32" transform="rotate(-20 282 228)" fill="#f6f1e7"/>
-  <g stroke="#9a4f1c" stroke-width="18" stroke-linecap="round" fill="none">
+  <ellipse cx="282" cy="228" rx="40" ry="32" transform="rotate(-20 282 228)" fill="#f7f1e6"/>
+  <g stroke="#b0141d" stroke-width="18" stroke-linecap="round" fill="none">
     <path d="M300 96v128"/><path d="M300 96c24 6 44 20 52 44"/>
   </g>
-  <ellipse cx="282" cy="228" rx="29" ry="21" transform="rotate(-20 282 228)" fill="#9a4f1c"/>
-  <path d="M136 232c32-8 64-6 96 6M136 272c32-8 64-6 96 6M136 312c32-8 64-6 96 6" stroke="#c9a98a" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <ellipse cx="282" cy="228" rx="29" ry="21" transform="rotate(-20 282 228)" fill="#b0141d"/>
+  <path d="M136 232c32-8 64-6 96 6M136 272c32-8 64-6 96 6M136 312c32-8 64-6 96 6" stroke="#e3a9a0" stroke-width="10" stroke-linecap="round" fill="none"/>
 </svg>
