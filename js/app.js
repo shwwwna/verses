@@ -26,8 +26,10 @@ const state = {
 
 // Separate song sources. Each has its own data file and its own unpublished mapping draft.
 const COLLECTIONS = [
-  { id: 'verses', name: 'Verses', file: 'data/songs.json', draftKey: 'songsDraft', groupLabel: 'Topic' },
-  { id: 'fighter', name: 'Fighter Verses', file: 'data/fighter-verses.json', draftKey: 'songsDraft:fighter', groupLabel: 'Topic' },
+  { id: 'verses', name: 'Verses', file: 'data/songs.json', draftKey: 'songsDraft', groupLabel: 'Topic',
+    intro: 'Scripture songs by Buffalo Creative, each sung straight from a Bible passage. Pick a song to read the verses behind it.' },
+  { id: 'fighter', name: 'Fighter Verses', file: 'data/fighter-verses.json', draftKey: 'songsDraft:fighter', groupLabel: 'Topic',
+    intro: 'Fighter Verses is a Bible memory program. These songs set each memory passage to music, so you can sing a verse until you know it by heart.' },
 ];
 const currentCollection = () => COLLECTIONS.find((c) => c.id === state.collection);
 
@@ -308,7 +310,7 @@ async function viewSongs(query = '', playlistId = null) {
         <p class="fine center" id="copy-status" aria-live="polite"></p>`
       : `<div class="seg collections" role="radiogroup" aria-label="Collection">${COLLECTIONS.map((c) =>
           `<button type="button" role="radio" data-collection="${c.id}" aria-checked="${c.id === state.collection}">${esc(c.name)}</button>`).join('')}</div>
-        <h1>${esc(currentCollection().name)}</h1><p class="lede">Read the Bible verses behind every song.</p>`}
+        <h1>${esc(currentCollection().name)}</h1><p class="lede">${esc(currentCollection().intro)}</p>`}
     <label class="search">
       <span class="skip">Search songs and verses</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>

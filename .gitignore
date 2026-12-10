@@ -7,3 +7,4 @@ package-lock.json
 js/config.local.js
 proxy/.dev.vars
 proxy/.wrangler/
+.wrangler/

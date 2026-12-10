@@ -13,10 +13,16 @@ No build step. Plain HTML, CSS and JavaScript modules.
 
 ## Run locally
 
+Needs [Node.js](https://nodejs.org/) (any recent version). No install step.
+
 ```sh
-python3 -m http.server 8000
-# open http://localhost:8000
+node scripts/serve.mjs
 ```
+
+This serves the app at <http://localhost:8000> and opens it in your browser. Stop it with Ctrl+C.
+Use `PORT=3000 node scripts/serve.mjs` for another port.
+
+Because the app uses a service worker, a page you loaded earlier can stay cached. If you see old code, do a hard reload (Ctrl+Shift+R) or clear the site data in DevTools.
 
 ## ESV setup
 

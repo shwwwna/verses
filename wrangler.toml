@@ -1,0 +1,10 @@
+# Serves the static site. The ESV proxy is a separate Worker in proxy/.
+name = "verses"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "."
+
+[[routes]]
+pattern = "verses.bysnstudio.com"
+custom_domain = true

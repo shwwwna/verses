@@ -1,0 +1,13 @@
+.git
+.github
+.gstack
+.impeccable
+.wrangler
+.gitignore
+.assetsignore
+wrangler.toml
+proxy
+scripts
+node_modules
+js/config.local.js
+*.md
