@@ -34,15 +34,14 @@ Spotify profile: open.spotify.com/user/buffalocreative
 
 ## Blocked on the owner
 - Deploy the ESV proxy and set `ESV_PROXY_URL` (README, "ESV setup").
-1. Make repo public: Settings > General > Change visibility.
-2. Enable Pages: Settings > Pages > Deploy from branch `main`, `/ (root)`. Live URL: https://shwwwna.github.io/verses
-3. Spotify import: add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, then Actions > "Import songs from Spotify" > Run, with the artist ID (part after `open.spotify.com/artist/`). Owner said songs are on both an artist page and the profile's playlists; artist link not yet provided.
-4. Map verses at `#/map`, Export, commit over `data/songs.json`.
+- Hosting: live at https://verses.bysnstudio.com via the Cloudflare Worker `verses`; pushes to `main` auto-deploy (Workers Builds). GitHub Pages is no longer used. 2026-12-10: the icon refresh had never been deployed because deploys were manual; fixed with a manual deploy, then the Git link.
+1. Spotify import: add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, then Actions > "Import songs from Spotify" > Run, with the artist ID (part after `open.spotify.com/artist/`). Owner said songs are on both an artist page and the profile's playlists; artist link not yet provided.
+2. Map verses at `#/map`, Export, commit over `data/songs.json`.
 
 Spotify hosts were blocked from the Claude session network and the owner declined entering credentials there, so the import was moved to a GitHub Action.
 
 ## Next steps once unblocked
-- Verify the live Pages URL: loads, installs (manifest/icons), works offline, Spotify embeds play.
+- Verify the live URL: loads, installs (manifest/icons), works offline, Spotify embeds play.
 - After import, review dedupe (album vs single titles) and remove any non-scripture tracks.
 - Bump `VERSION` in `sw.js` on any shell change (index.html, css/, js/).
 

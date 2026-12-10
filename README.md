@@ -52,15 +52,20 @@ npx wrangler secret put ESV_API_KEY
 ```
 
 Put the URL that `deploy` prints into `ESV_PROXY_URL` in `js/config.js`, bump `VERSION` in `sw.js`, and commit.
-If the site moves off `shwwwna.github.io`, update `ALLOWED` in `proxy/worker.js`.
+If the site moves to another domain, update `ALLOWED` in `proxy/worker.js`.
 
 Until then, the public site shows "ESV isn't set up yet"; KJV and WEB work regardless.
 
-## Publish on GitHub Pages
+## Publish
 
-1. Make the repo public (Settings > General > Danger Zone > Change visibility), or use a paid plan for private Pages.
-2. Settings > Pages > Source: **Deploy from a branch**, Branch: `main`, folder `/ (root)`.
-3. The app goes live at `https://<user>.github.io/verses/`. On a phone, open it and choose **Add to Home Screen**.
+The site is served by the Cloudflare Worker `verses` (root `wrangler.toml`) at <https://verses.bysnstudio.com>.
+The Worker is connected to this repo (Workers Builds), so every push to `main` deploys automatically.
+Check a deploy under Workers & Pages > verses > Deployments.
+
+To deploy by hand from the repo root: `npx wrangler deploy`.
+
+After changing any app shell file (HTML, CSS, JS, icons, manifest), bump `VERSION` in `sw.js` so installed copies pick up the change.
+On a phone, open the site and choose **Add to Home Screen**. A changed icon only shows after removing the home-screen app and adding it again.
 
 ## Add songs from Spotify
 
