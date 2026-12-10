@@ -1,0 +1,12 @@
+{
+  "name": "verses",
+  "private": true,
+  "description": "PWA for reading and memorizing the Bible verses behind Buffalo Creative's songs. No dependencies, no build step.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -2664,6 +2664,68 @@
         "fv-jeremiah-29-11-14",
         "fv-revelation-21-3-7"
       ]
+    },
+    {
+      "id": "fv-keep-going",
+      "name": "Reasons to Keep Going",
+      "songIds": [
+        "fv-psalm-139-1-18",
+        "fv-psalm-27-1",
+        "fv-ephesians-2-8-10",
+        "fv-lamentations-3-21-26",
+        "fv-lamentations-3-31-33",
+        "fv-matthew-11-28-30",
+        "fv-psalm-73-25-26",
+        "fv-psalm-34-1-22",
+        "fv-isaiah-41-10",
+        "fv-1-peter-5-6-10",
+        "fv-romans-8-31-34",
+        "fv-romans-8-35-39"
+      ]
+    },
+    {
+      "id": "fv-hide-in-heart",
+      "name": "Hide It in Your Heart",
+      "songIds": [
+        "fv-psalm-121-1-8",
+        "fv-psalm-56-3-4",
+        "fv-isaiah-26-3-4",
+        "fv-1-peter-5-6-10",
+        "fv-philippians-4-6-8",
+        "fv-proverbs-3-5-6",
+        "fv-matthew-11-28-30",
+        "fv-psalm-42-11",
+        "fv-psalm-37-3-6",
+        "fv-psalm-34-1-22",
+        "fv-lamentations-3-21-26",
+        "fv-lamentations-3-31-33",
+        "fv-jeremiah-29-11-14",
+        "fv-jeremiah-32-40",
+        "fv-romans-8-28-30",
+        "fv-romans-8-31-34",
+        "fv-romans-8-35-39",
+        "fv-matthew-6-25-26",
+        "fv-matthew-6-19-21",
+        "fv-matthew-6-27-29",
+        "fv-matthew-6-30",
+        "fv-matthew-6-31-34",
+        "fv-matthew-7-7-8",
+        "fv-matthew-7-9-12",
+        "fv-john-10-27-30",
+        "fv-john-11-25-26",
+        "fv-john-14-6",
+        "fv-john-15-7",
+        "fv-romans-5-8",
+        "fv-romans-5-9-10",
+        "fv-ephesians-2-4-7",
+        "fv-ephesians-2-8-10",
+        "fv-1-corinthians-15-1-3",
+        "fv-1-corinthians-15-58",
+        "fv-james-1-17",
+        "fv-james-4-7-8",
+        "fv-revelation-2-10",
+        "fv-proverbs-3-9-10"
+      ]
     }
   ]
 }

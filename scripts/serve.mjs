@@ -47,8 +47,20 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// If the port is taken, try the next one rather than crash. An explicit PORT is respected as-is.
+let tryPort = port;
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && !process.env.PORT && tryPort < port + 20) {
+    console.log(`Port ${tryPort} is in use, trying ${tryPort + 1}...`);
+    server.listen(++tryPort);
+  } else {
+    console.error(err.message);
+    process.exit(1);
+  }
+});
+
 server.listen(port, () => {
-  const url = `http://localhost:${port}/`;
+  const url = `http://localhost:${server.address().port}/`;
   console.log(`Verses running at ${url}  (Ctrl+C to stop)`);
   const opener = process.platform === 'win32' ? `start "" "${url}"`
     : process.platform === 'darwin' ? `open "${url}"`

@@ -431,10 +431,14 @@ async function passageText(s) {
 }
 
 // Song list item shared by the Songs and Saved tabs; q highlights a search match in the snippet.
-function songCard(s, t = '', q = '') {
-  let snippet = esc(t);
-  const i = q ? t.toLowerCase().indexOf(q) : -1;
-  if (i >= 0) snippet = esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+// t is null where a list shows no snippets, and '' where the song has no text on the device yet.
+function songCard(s, t = null, q = '') {
+  const text = t ?? '';
+  let snippet = esc(text);
+  const i = q ? text.toLowerCase().indexOf(q) : -1;
+  if (i >= 0) snippet = esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+  // ESV text is only saved once a song is opened (see passageText), so explain the gap rather than leave it blank.
+  if (t === '' && state.translation === 'esv' && s.refs?.length) snippet = 'Open to read in ESV';
   const refs = refsOf(s) || 'Verses not mapped yet';
   const mem = memOf(s.id);
   const stage = mem && memory.stage(mem);

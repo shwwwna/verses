@@ -18,16 +18,16 @@ No build step. Plain HTML, CSS and JavaScript modules.
 Needs [Node.js](https://nodejs.org/) (any recent version). No install step.
 
 ```sh
-node scripts/serve.mjs
+npm start
 ```
 
-This serves the app at <http://localhost:8000> and opens it in your browser. Stop it with Ctrl+C.
-Use `PORT=3000 node scripts/serve.mjs` for another port.
+This serves the app at <http://localhost:8000> and opens it in your browser. If 8000 is busy it uses the next free port. Stop it with Ctrl+C.
+Use `PORT=3000 npm start` for a specific port.
 
 Unit tests for the memorization logic (scheduling, streaks, word splitting) need no install either:
 
 ```sh
-node --test
+npm test
 ```
 
 Because the app uses a service worker, a page you loaded earlier can stay cached. If you see old code, do a hard reload (Ctrl+Shift+R) or clear the site data in DevTools.

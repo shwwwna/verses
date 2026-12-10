@@ -1,5 +1,5 @@
 // Bump VERSION whenever the app shell files change.
-const VERSION = 'v21';
+const VERSION = 'v22';
 const SHELL = `shell-${VERSION}`;
 const BIBLE = 'bible-v2'; // Survives app updates; bump only when files in data/bible/ change.
 const DATA = 'data';

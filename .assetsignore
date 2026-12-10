@@ -6,6 +6,7 @@
 .gitignore
 .assetsignore
 wrangler.toml
+package.json
 proxy
 scripts
 node_modules
